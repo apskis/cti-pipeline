@@ -6,7 +6,7 @@ import { REVIEWER } from "../lib/agents";
 import { formatDay } from "../lib/format";
 
 // The kinds the Reviewer reads. A CVE brief is a table rendered by code from the register.
-const REVIEWED_KINDS = new Set(["bulletin", "hunt", "awareness"]);
+export const REVIEWED_KINDS = new Set(["bulletin", "hunt", "awareness"]);
 
 /** The Reviewer often quotes the claim itself; strip its quotes so the panel adds one pair. */
 export const unquote = (claim: string): string => claim.trim().replace(/^["“']+|["”']+$/g, "");
