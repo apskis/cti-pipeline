@@ -1,23 +1,22 @@
+import clsx from "clsx";
+import { FileText } from "lucide-react";
 import { useMemo } from "react";
 
 import { useRunDetail } from "../api/client";
 import type { RunDetail as RunDetailData } from "../api/types";
 import { joinAgents, runAgents, sessionName } from "../lib/agents";
 import { componentLabel } from "../lib/components";
-import { formatDuration, formatMoney, formatWhen } from "../lib/format";
+import { formatCount, formatDuration, formatMoney, formatWhen } from "../lib/format";
 import { reportHref } from "../lib/route";
 import { sanitizeReport } from "../lib/sanitize";
-import PipelineFlow from "./PipelineFlow";
+import PipelineFlow, { StatusTally } from "./PipelineFlow";
 import StatusPill from "./StatusPill";
-
-const Heading = ({ children }: { children: React.ReactNode }) => (
-  <h3 className="mb-2 mt-6 text-sm font-medium text-muted">{children}</h3>
-);
+import { Card, PRIMARY_BUTTON, Placeholder, Tile, scrollToId } from "./ui";
 
 const Sessions = ({ run }: { run: RunDetailData }) => (
-  <div className="overflow-x-auto rounded-lg border border-line">
+  <div className="overflow-x-auto">
     <table className="w-full text-sm">
-      <thead className="bg-raised text-left text-xs text-muted">
+      <thead className="border-b border-line text-left text-xs text-muted">
         <tr>
           <th className="px-3 py-2 font-medium">Agent</th>
           <th className="px-3 py-2 font-medium">Started</th>
@@ -29,15 +28,16 @@ const Sessions = ({ run }: { run: RunDetailData }) => (
       </thead>
       <tbody>
         {run.sessions.map((s) => (
-          <tr key={`${s.label}-${s.started}`} className="border-t border-line">
-            <td className="px-3 py-1.5" title={s.label}>
+          // A failed session is tinted so it stands out in a long run without reading every pill.
+          <tr key={`${s.label}-${s.started}`} className={clsx("border-t border-line", !s.ok && "bg-fail-bg/60")}>
+            <td className="px-3 py-2" title={s.label}>
               {sessionName(run.component, s.label)}
             </td>
-            <td className="whitespace-nowrap px-3 py-1.5">{formatWhen(s.started)}</td>
-            <td className="px-3 py-1.5 text-right">{formatDuration(s.duration_s)}</td>
-            <td className="px-3 py-1.5 text-right">{s.turns}</td>
-            <td className="px-3 py-1.5 text-right">{formatMoney(s.cost_usd)}</td>
-            <td className="px-3 py-1.5">
+            <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-muted">{formatWhen(s.started)}</td>
+            <td className="px-3 py-2 text-right font-mono text-xs">{formatDuration(s.duration_s)}</td>
+            <td className="px-3 py-2 text-right font-mono text-xs">{s.turns}</td>
+            <td className="px-3 py-2 text-right font-mono text-xs">{formatMoney(s.cost_usd)}</td>
+            <td className="px-3 py-2">
               <StatusPill status={s.ok ? "ok" : "fail"} label={s.ok ? "OK" : "Failed"} />
             </td>
           </tr>
@@ -56,13 +56,13 @@ const Written = ({ run }: { run: RunDetailData }) => {
     );
   }
   return (
-    <ul className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+    <ul className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
       {run.written.map((d) => (
         <li key={d.id} className="min-w-0 truncate">
-          <a href={reportHref(d.id)} className="underline decoration-line underline-offset-2">
+          <a href={reportHref(d.id)} className="font-mono text-xs text-accent underline underline-offset-2 hover:text-ink">
             {d.id}
           </a>{" "}
-          <span className="text-muted">{d.title}</span>
+          <span>{d.title}</span>
         </li>
       ))}
     </ul>
@@ -76,72 +76,94 @@ const RunDetail = ({ id }: { id: string | null }) => {
   const html = useMemo(() => (report ? sanitizeReport(report.html) : ""), [report]);
 
   if (id === null) {
-    return <p className="py-16 text-center text-muted">Pick a run from the list to see it here.</p>;
+    return <Placeholder>Pick a run from the list to see it here.</Placeholder>;
   }
   if (detail.error) {
-    return (
-      <p className="py-16 text-center text-muted" role="alert">
-        Could not open that run. {detail.error.message}
-      </p>
-    );
+    return <Placeholder role="alert">Could not open that run. {detail.error.message}</Placeholder>;
   }
   if (!detail.data) {
-    return (
-      <p className="py-16 text-center text-muted" role="status">
-        Opening the run.
-      </p>
-    );
+    return <Placeholder role="status">Opening the run.</Placeholder>;
   }
 
   const run = detail.data;
+  const agents = runAgents(run.component, run.sessions.map((s) => s.label));
   return (
     <article aria-labelledby="run-title">
-      <header className="border-b border-line pb-4">
-        <p className="text-xs text-muted">
-          {componentLabel(run.component)} · {run.kind === "scan" ? "Scan run" : "Rebuild only"}
-          {run.mode && ` · ${run.mode}`}
-        </p>
-        <h2 id="run-title" className="mt-1 text-lg font-medium">
-          {formatWhen(run.started)}
-        </h2>
-        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <StatusPill
-            status={run.ok ? "ok" : "fail"}
-            label={run.ok ? "All sessions OK" : "A session failed"}
-          />
-          <span>
-            {run.sessions.length} sessions by{" "}
-            {joinAgents(runAgents(run.component, run.sessions.map((s) => s.label)))}
-          </span>
-          <span>{formatDuration(run.duration_s)} of model time</span>
-          <span>{formatMoney(run.cost_usd)} at API prices</span>
-        </p>
+      <header className="rounded-xl border border-line bg-surface p-4 md:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-mono text-xs text-faint">
+              {componentLabel(run.component)} / {run.kind === "scan" ? "Scan run" : "Rebuild only"}
+              {run.mode && ` / ${run.mode}`}
+            </p>
+            <h2 id="run-title" className="mt-1 text-xl font-semibold text-brand">
+              {formatWhen(run.started)}
+            </h2>
+            <div className="mt-2">
+              <StatusPill
+                status={run.ok ? "ok" : "fail"}
+                label={run.ok ? "All sessions OK" : "A session failed"}
+              />
+            </div>
+          </div>
+          {report && (
+            <button type="button" onClick={() => scrollToId("run-report")} className={PRIMARY_BUTTON}>
+              <FileText aria-hidden size={16} />
+              Open the run report
+            </button>
+          )}
+        </div>
       </header>
 
+      <div className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Tile label="Sessions">
+          <span className="text-lg">{formatCount(run.sessions.length)}</span>
+          <span className="text-xs font-normal text-faint">
+            by {agents.length === 1 ? "1 agent" : `${agents.length} agents`}
+          </span>
+        </Tile>
+        <Tile label="Model time">
+          <span className="font-mono text-lg">{formatDuration(run.duration_s)}</span>
+        </Tile>
+        <Tile label="Cost">
+          <span className="font-mono text-lg">{formatMoney(run.cost_usd)}</span>
+          <span className="text-xs font-normal text-faint">at API prices</span>
+        </Tile>
+        <Tile
+          label="Documents saved"
+          target={run.written.length > 0 ? "run-documents" : undefined}
+          action={run.written.length > 0 ? "See them" : undefined}
+        >
+          <span className="text-lg">{formatCount(run.written.length)}</span>
+        </Tile>
+      </div>
+
       {run.stages.length > 0 && (
-        <>
-          <Heading>Stages</Heading>
+        <Card title="Stages" aside={<StatusTally stages={run.stages} />}>
           <PipelineFlow stages={run.stages} row={false} />
-        </>
+        </Card>
       )}
 
-      <Heading>Sessions</Heading>
-      <Sessions run={run} />
+      <Card title="Sessions" aside={<p className="text-xs text-faint first-letter:uppercase">{joinAgents(agents)}</p>}>
+        <Sessions run={run} />
+      </Card>
 
-      <Heading>Documents saved during this run</Heading>
-      <Written run={run} />
+      <Card title="Documents saved during this run" id="run-documents">
+        <Written run={run} />
+      </Card>
 
-      <Heading>{report ? `Run report, ${report.name}` : "Run report"}</Heading>
-      {report ? (
-        /* Safe to inject: sanitizeReport keeps plain document markup only. */
-        <div className="report" dangerouslySetInnerHTML={{ __html: html }} />
-      ) : (
-        <p className="text-sm text-muted">
-          {run.kind === "scan"
-            ? `${componentLabel(run.component)} leaves no run report the console can find.`
-            : "A rebuild writes documents, not a run report."}
-        </p>
-      )}
+      <Card title={report ? `Run report, ${report.name}` : "Run report"} id="run-report">
+        {report ? (
+          /* Safe to inject: sanitizeReport keeps plain document markup only. */
+          <div className="report" dangerouslySetInnerHTML={{ __html: html }} />
+        ) : (
+          <p className="text-sm text-muted">
+            {run.kind === "scan"
+              ? `${componentLabel(run.component)} leaves no run report the console can find.`
+              : "A rebuild writes documents, not a run report."}
+          </p>
+        )}
+      </Card>
     </article>
   );
 };
