@@ -13,11 +13,9 @@ import GuardrailPanel from "./Guardrail";
 import IntendedFor, { IntendedSummary } from "./IntendedFor";
 import ReviewNote, { REVIEWED_KINDS } from "./ReviewNote";
 import StatusPill from "./StatusPill";
+import { LINK_BUTTON, PRIMARY_BUTTON, Placeholder, Tile } from "./ui";
 
 type View = "branded" | "text";
-
-const LINK_BUTTON =
-  "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-raised";
 
 /** The report exactly as Word lays it out, made into a PDF by the backend and framed. */
 const BrandedPdf = ({ id, onShowText }: { id: string; onShowText: () => void }) => {
@@ -56,38 +54,6 @@ const BrandedPdf = ({ id, onShowText }: { id: string; onShowText: () => void }) 
     />
   );
 };
-
-const PRIMARY_BUTTON =
-  "inline-flex shrink-0 items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:bg-accent-hover";
-
-// Routing lives in the URL hash, so an in page #anchor would navigate away. Scroll instead.
-const scrollToId = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
-
-interface TileProps {
-  label: string;
-  children: React.ReactNode;
-  /** The id of the detail further down that the tile's button scrolls to. None: no button. */
-  target?: string;
-  action?: string;
-}
-
-const Tile = ({ label, children, target, action }: TileProps) => (
-  <div className="flex items-start justify-between gap-2 rounded-xl border border-line bg-surface p-3 text-sm">
-    <div className="min-w-0">
-      <p className="text-xs text-muted">{label}</p>
-      <div className="mt-1 flex flex-wrap items-center gap-2 font-medium">{children}</div>
-    </div>
-    {target && action && (
-      <button
-        type="button"
-        onClick={() => scrollToId(target)}
-        className="shrink-0 text-xs text-accent underline underline-offset-2 hover:text-ink"
-      >
-        {action}
-      </button>
-    )}
-  </div>
-);
 
 /**
  * Three tiles that answer, before any reading: did the AI clear it, did the Reviewer, and
@@ -129,12 +95,6 @@ const SummaryStrip = ({ doc }: { doc: DeliverableDocument }) => {
 };
 
 /** The reader's card while there is no document to show yet. */
-const Placeholder = ({ children, role }: { children: React.ReactNode; role?: "alert" | "status" }) => (
-  <p role={role} className="rounded-xl border border-line bg-surface px-4 py-16 text-center text-muted">
-    {children}
-  </p>
-);
-
 /** One deliverable: its branded PDF or a text rendering, with downloads of both files. */
 const ReportReader = ({ id }: { id: string | null }) => {
   const doc = useDeliverableDocument(id);
