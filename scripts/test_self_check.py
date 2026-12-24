@@ -88,6 +88,23 @@ class SelfCheckTest(unittest.TestCase):
         self.assertEqual(gates["sources"], "pass")
         self.assertEqual(gates["reasoning"], "unchecked")
 
+    def _hunt_issues(self, **review: object) -> list[str]:
+        sc.write_json(self.out / "state" / "reviews" / "TH26-01-Complete.json",
+                      {"verdict": "pass", "checks": ALL_PASS, "findings": [], **review})
+        (self.out / "h.md").write_text(CLEAN, encoding="utf-8")
+        item = {"id": "TH26-01-Complete", "kind": "hunt_report", "path": "h.md"}
+        record = sc.record_item(item, 1, 3)
+        self.assertEqual(record["status"], "fixing" if record["open_issues"] else "verified")
+        return record["open_issues"]
+
+    def test_hunt_review_must_show_each_claim_it_settled(self) -> None:
+        held = {"claim": "Six hosts", "result": "holds", "evidence": "dc(host)=6"}
+        self.assertEqual(self._hunt_issues(claims=[held]), [])
+        self.assertIn("did not list", self._hunt_issues()[0])
+        self.assertIn("Two users", self._hunt_issues(
+            claims=[held, {"claim": "Two users", "result": "not checked"}])[0])
+        self.assertIn("no finding", self._hunt_issues(claims=[{**held, "result": "wrong"}])[0])
+
     def test_finalize_routes_an_unfixed_document_with_the_fixers_reason(self) -> None:
         self._round(BAD, "pass", 1)
         note = self.out / "state" / "_work" / "fixes" / "CTI26-01.md"

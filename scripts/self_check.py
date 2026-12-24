@@ -98,6 +98,25 @@ def open_issues(review: dict[str, Any] | None, lint: list[dict[str, Any]]) -> li
     return issues
 
 
+def unproven_claims(review: dict[str, Any] | None) -> list[str]:
+    """Why a hunt report's review cannot be trusted, from its own claim list.
+
+    The first trial review passed facts it had never looked up, so "checked everything" has
+    to be shown line by line: no list, or a line not settled, is not a pass.
+    """
+    if review is None:
+        return []  # already an open issue
+    rows = review.get("claims")
+    claims = [c for c in rows if isinstance(c, dict)] if isinstance(rows, list) else []
+    if not claims:
+        return ["The reviewer did not list the claims it checked against the logs."]
+    unsettled = [c for c in claims if c.get("result") not in ("holds", "wrong")]
+    problems = [f"Not checked against the logs: {str(c.get('claim', ''))[:120]}" for c in unsettled]
+    if any(c.get("result") == "wrong" for c in claims) and not review.get("findings"):
+        problems.append("The reviewer marked a claim wrong but wrote no finding for it.")
+    return problems
+
+
 def next_status(
     previous: list[dict[str, Any]], failed: bool, round_no: int, max_rounds: int
 ) -> str:
@@ -114,6 +133,8 @@ def record_item(item: dict[str, str], round_no: int, max_rounds: int) -> dict[st
     lint = lint_document(doc) if doc.exists() else []
     gates = gate_results(review, lint)
     issues = open_issues(review, lint)
+    if item.get("kind") == "hunt_report":
+        issues += unproven_claims(review)
     # A gate the reviewer flagged fails the document even if its overall verdict says pass.
     failed = (
         bool(issues) or (review or {}).get("verdict") != "pass" or "flag" in gates.values()

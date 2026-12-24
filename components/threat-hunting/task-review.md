@@ -44,8 +44,9 @@ If the report is about demonstration data, judge it only against what your searc
 ## What to check
 
 1. **The logs say what the report says** (`sources`).
-   - List every factual claim about the environment, wherever it appears: summary, findings, gaps, indicators and appendix. A claim is a host, a user, a count, a time, an order of events, a parent or child process, an address, or that something happened or did not.
-   - Rerun the search behind each claim that carries a verdict, a finding or a gap. Compare the rows with the sentence, not with the report's own description of the result.
+   - **Before any search, write down every factual claim about the environment**, wherever it appears: summary, findings, gaps, indicators and appendix. A claim is a host, a user, a count, a time, an order of events, a parent or child process, an address, or that something happened or did not. Split a sentence into its parts: "A and B ran X from parent P, then Q" is a claim about which hosts ran X, a claim about which hosts had parent P, and a claim that X came before Q. A report usually holds 30 or more. This list is the `claims` part of your output.
+   - Work through the list and settle every line with rows you read in this session. One search can settle several. A line you did not settle is `"not checked"`, never `"holds"`.
+   - Rerun the search behind each claim. Compare the rows with the sentence, not with the report's own description of the result.
    - Then **write your own search for the same fact**, built another way. Rerunning a search with a hole in it finds the same hole. Start from the outcome with no filter on who or what caused it, and group by host.
    - Check lists for what is missing, not only for what is wrong. "On hosts A and B" is false if C did it too.
    - Check the order and the times when the report says one thing led to another.
@@ -85,6 +86,9 @@ For each item write `state/reviews/<id>.json` under the output folder, using the
     "consistency": "pass",
     "reasoning": "pass"
   },
+  "claims": [
+    {"claim": "one fact from the report", "result": "holds", "evidence": "the search and the rows that settle it, in a few words"}
+  ],
   "findings": [
     {"claim": "what the report says and where", "problem": "what the logs show instead", "source": "the exact SPL you ran and what it returned", "check": "sources"}
   ]
@@ -93,6 +97,7 @@ For each item write `state/reviews/<id>.json` under the output folder, using the
 
 - `verdict` is `"flag"` when there is at least one finding, otherwise `"pass"` with an empty `findings` list.
 - `checks` gives `"pass"` or `"flag"` for each of the five. Each finding names the `check` it belongs to. A report with no CVE passes `cve_facts`. Never mark a check `"pass"` that you did not perform.
+- `claims` is the whole list from check 1. `result` is `"holds"`, `"wrong"` or `"not checked"`. Every `"wrong"` line has a finding. If any line is `"not checked"`, `sources` is `"flag"` and a finding says which and why.
 - One finding per problem, worst first. The fixer sees only what you write, so give the correct value and the search that shows it.
 - Take `checked_at` from the clock (`date -u`).
 - You may be reviewing a report that was already fixed once. Judge it fresh. Do not pass it because it was revised, and do not repeat an old finding the new version no longer has.
