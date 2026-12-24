@@ -53,9 +53,9 @@ Injected as env vars by the platform (Secrets Manager on AWS, Key Vault on Azure
 run scripts prefer env per-credential, so no vault is contacted. Never commit secrets.
 
 ## POC sources (free)
-NVD, AlienVault OTX, abuse.ch, a news scraper, and Shodan (perimeter). Splunk is
-shared infrastructure — ONE dev instance (Developer License), both clouds' egress IPs
-allowlisted — used only by threat-hunting.
+NVD, AlienVault OTX, abuse.ch, a news scraper, and Shodan (perimeter). Splunk (a
+local Developer License instance with the BOTS v3 demo data) is used only by threat-hunting;
+see "Run a threat hunt" in [`docs/local-setup.md`](docs/local-setup.md).
 
 ## Reporting component (weekly tactical + quarterly strategic)
 The reporting engine now runs inside this image as the `reporting` component. In the

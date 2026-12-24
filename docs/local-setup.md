@@ -92,6 +92,7 @@ The first run builds the image (a few minutes). Later runs reuse it; add `--buil
 | `bulletin-scan`      | Mon, Wed, Fri      | Needs NVD and OTX keys for best output |
 | `perimeter-scan`     | Monday             | Needs the Shodan key. No-op until it shares an advisories folder with `bulletin-scan` |
 | `reporting`          | Monday + quarterly | `MODE=quarterly` for the quarterly brief (PowerShell `-Mode quarterly`) |
+| `threat-hunting`     | Not scheduled yet  | Needs Splunk, see "Run a threat hunt" below |
 | `documentation-sync` | 1st of the month   | No-op until the plan documents and `cti.config.json` are supplied |
 
 The two no-op components still start a Claude session, about a dollar of plan usage each
@@ -116,6 +117,56 @@ After the builder passes the Reviewer checks what this run built and writes
 `out/bulletin-scan/state/reviews/<ID>.json`; the console shows each verdict in the
 reader. To review older documents without a scan, set `SKIP_SCAN=1` and `REVIEW_ALL=1`.
 It checks `REVIEW_BATCH` documents (default 6) per run. `REVIEW=0` turns the pass off.
+
+### Run a threat hunt
+
+`threat-hunting` takes a hunt package `bulletin-scan` wrote, tests it against Splunk and
+files a report in `out/threat-hunting/hunts/archive/`. It needs a Splunk with the
+[Splunk MCP Server](https://splunkbase.splunk.com/app/7931) app and a token from that app.
+
+1. Put these in `.env`. For a Splunk in Docker on this machine:
+
+   | Name | Value |
+   |---|---|
+   | `SPLUNK_MCP_URL` | `https://host.docker.internal:8089/services/mcp` |
+   | `SPLUNK_MCP_TOKEN` | the token on its own, without the word Bearer |
+   | `SPLUNK_MCP_VERIFY_TLS` | `false`, because a local Splunk signs its own certificate. Any host that is not this machine refuses it |
+
+2. Rebuild the image after a `git pull`: `docker build -f deploy/Dockerfile -t cti-pipeline:local .`
+3. Test the connection. This makes no model call and prints the two tools the hunter may use:
+
+   ```
+   docker run --rm --env-file .env --entrypoint python3 cti-pipeline:local core/threatpipe/splunk_launcher.py --check
+   ```
+
+4. Run one hunt on the BOTS v3 demo data:
+
+   ```
+   HUNT_DATASET=botsv3 HUNT_ID=TH26-41 scripts/run-local.sh threat-hunting
+   ```
+
+   ```powershell
+   $env:HUNT_DATASET = "botsv3"; $env:HUNT_ID = "TH26-41"; .\scripts\run-local.ps1 threat-hunting
+   Remove-Item Env:HUNT_DATASET, Env:HUNT_ID
+   ```
+
+The bridge passes through only `splunk_run_query` and `splunk_get_info`, whatever the token
+allows. A token for a Splunk user who can only search is still safer than an admin one.
+
+What the settings do:
+
+- `HUNT_DATASET=botsv3` searches the `botsv3` index over 20 August 2018 (UTC), the day the
+  demo events fall on. The reports say they are demonstration data and go to
+  `hunts/archive/demo-botsv3/`, so a demo never marks a package as hunted for real. Leave it
+  empty for the last 14 days of live data. A Splunk that holds only BOTS has none, and the
+  run says so and stops.
+- `HUNT_ID` picks one package. Without it the newest package with no report is next.
+- `HUNT_LIMIT` is the most hunts in one run, 1 by default and 12 at most.
+
+Packages come from `out/bulletin-scan/hunts/packages`, mounted read only. The packages
+describe 2026 threats and the demo data is from 2018, so expect many INCONCLUSIVE verdicts.
+Packages about behaviour (phishing, stolen cloud keys, odd process launches) show more than
+packages about one product flaw.
 
 ## 6. Check the result
 
@@ -168,4 +219,5 @@ substitute for an organisation's API or Bedrock account on a real deployment.
 | `set CLAUDE_CODE_OAUTH_TOKEN` | `.env` is missing the token, or has quotes around it |
 | Says it switched Opus to Sonnet | Known Max token tier bug; set `ANTHROPIC_MODEL=sonnet` or re-run `claude setup-token` |
 | Everything reported as new | Step 4 was skipped; extract the state zip into `out/` and re-run |
+| `splunk: cannot use ...` from the check | Splunk is not running, the address is wrong, or the token is wrong or expired. A certificate error means `SPLUNK_MCP_VERIFY_TLS` is not `false` |
 | `unknown CLOUD=` | Old image; rebuild with `--build` |
