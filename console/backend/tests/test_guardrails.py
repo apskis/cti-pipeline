@@ -79,10 +79,13 @@ def test_summary_counts_each_state(settings: Settings) -> None:
     assert counts == {"verified": 0, "self-corrected": 1, "fixing": 0, "needs-human": 1}
 
 
+LOOP_LABELS = ["question-1", "answer-1", "review-1", "fix-1", "review-2"]
+
+
 def _loop_sessions(settings: Settings) -> None:
     log = settings.out_dir / "bulletin-scan/state/cost-log.jsonl"
     with log.open("a", encoding="utf-8") as f:
-        for minute, label in ((10, "review-1"), (14, "fix-1"), (18, "review-2")):
+        for minute, label in enumerate(LOOP_LABELS, 10):
             f.write(json.dumps(_session(f"{DAY}T20:{minute}:00+00:00", label, 1.0, 3)) + "\n")
 
 
@@ -90,7 +93,7 @@ def test_loop_sessions_stay_in_their_run(settings: Settings) -> None:
     _loop_sessions(settings)
     runs = group_runs(load_sessions(settings.out_dir))
     labels = [[s.label for s in r.sessions] for r in runs if r.component == "bulletin-scan"]
-    assert ["scan", "build-1", "build-2", "review-1", "fix-1", "review-2"] in labels
+    assert ["scan", "build-1", "build-2", *LOOP_LABELS] in labels
 
 
 def test_stage_reports_what_needs_a_human(settings: Settings) -> None:

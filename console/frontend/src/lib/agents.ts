@@ -29,6 +29,8 @@ const isBuild = (label: string): boolean => label.startsWith("build");
 export function sessionAgent(component: string, label: string): string {
   if (isBuild(label)) return WRITER;
   if (/^review(-\d+)?$/.test(label)) return REVIEWER;
+  // The blind check: the Reviewer's questions, then answers from a session without the report.
+  if (/^(question|answer)-\d+$/.test(label)) return REVIEWER;
   if (/^fix-\d+$/.test(label)) return FIXER;
   return componentAgent(component);
 }
@@ -39,6 +41,8 @@ export function sessionName(component: string, label: string): string {
   if (pass) return `${WRITER}, pass ${pass[1]}`;
   const round = /^(review|fix)-(\d+)$/.exec(label);
   if (round) return `${sessionAgent(component, label)}, round ${round[2]}`;
+  const blind = /^(question|answer)-(\d+)$/.exec(label);
+  if (blind) return `${REVIEWER}, blind ${blind[1]}s ${blind[2]}`;
   return sessionAgent(component, label);
 }
 

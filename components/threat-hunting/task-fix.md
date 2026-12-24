@@ -8,6 +8,8 @@ You are the FIX pass of the {{company}} threat hunts. A reviewer, in a separate 
 
 `state/_work/fix.json` under the output folder (`$OUTPUT_DIR`) lists this batch. Each item has the `id`, the `path` of the report, the `round` it failed, `open_issues` (one line per problem) and `lint` (wording errors). The full review, with the search behind each finding, is `state/reviews/<id>.json`.
 
+An issue that starts "The report says" comes from a blind check: a session that never saw the report answered a question from Splunk and got something else. Its searches are under `mismatches` in `state/blind/<id>.json`. Either side can be wrong, and a question can be unclear, so settle it from the logs yourself.
+
 The hunt ID is the start of `id`: `TH26-41-DEMO-Complete` is hunt `TH26-41`. The report's spec is `state/_work/<hunt ID>/spec.json`, with `restyle_report.py` beside it.
 
 Read `components/threat-hunting/task.md` first. Its Step 4 has the rules for every search, Step 5 the rules for verdicts and Step 6 the rules for the report. They all still apply. Then read the `cti-analytic-standards` skill.
