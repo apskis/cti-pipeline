@@ -168,8 +168,11 @@ After the hunt a separate Reviewer session goes back to Splunk, checks the repor
 with its own searches and sends mistakes to a fix session. The verdict is in
 `out/threat-hunting/state/reviews/`, and `out/threat-hunting/state/guardrails/` says whether
 the report was cleared or needs a person. Read that before you use a report: a report file
-exists as soon as the hunt ends, cleared or not. Each round is another Claude session, so a
-hunt with corrections can cost several times the hunt alone. `REVIEW=0` turns the check off.
+exists as soon as the hunt ends, cleared or not. Cleared means the Reviewer found nothing
+more to fix, not that every line is right: the trial report was cleared with three small
+errors still in it, one of them added by the fix session. Check the facts you plan to act on.
+Each round is another Claude session, so a hunt with corrections can cost several times the
+hunt alone. `REVIEW=0` turns the check off.
 
 To check a report you already have, without hunting again:
 
