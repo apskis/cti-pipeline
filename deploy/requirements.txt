@@ -8,5 +8,6 @@ pyyaml>=6.0
 # Feed prefetch (scripts/fetch_feeds.py): third party XML parsed without entity expansion
 defusedxml>=0.7.1
 # threatpipe MCP servers (stdio, launched from the generated .mcp.json)
-fastmcp>=2.0.0
+# create_proxy and the verify option the Splunk bridge uses; 4.2.2 is the version tested
+fastmcp>=4.2.2
 httpx>=0.27.0

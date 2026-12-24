@@ -31,7 +31,10 @@ SERVER_SCRIPTS: dict[str, str] = {
     "rapid7": "rapid7_server.py",
     "threatq": "threatq_server.py",
     "falcon": "falcon_launcher.py",
-    "splunk": "splunk_launcher.py",
+    # The full name, not "splunk": tool names start with the server name, and the allow list
+    # in core/.claude/settings.json grants mcp__splunk-mcp-server__splunk_run_query. Under any
+    # other name a headless session is refused every Splunk tool.
+    "splunk-mcp-server": "splunk_launcher.py",
 }
 
 
