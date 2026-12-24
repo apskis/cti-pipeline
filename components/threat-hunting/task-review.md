@@ -104,7 +104,7 @@ For each item write `state/reviews/<id>.json` under the output folder, using the
 - `checks` gives `"pass"` or `"flag"` for each of the five. Each finding names the `check` it belongs to. A report with no CVE passes `cve_facts`. Never mark a check `"pass"` that you did not perform.
 - `claims` is the whole list from check 1. `kind` is one of:
   - `hosts`, `users`, `processes`, `addresses`, `count`: the two lists must hold the same values.
-  - `time`: clock times as the report writes them, and the log times that match. Every address and every clock time in the report's text belongs in the `report` list of an `addresses` or `time` claim. One claim can hold all the times in a sentence.
+  - `time`: clock times as the report writes them, and the log times that match. Every address and every clock time in the report's text belongs in the `report` list of an `addresses` or `time` claim. One claim can hold all the times in a sentence. Leave out the hunt's own start and finish times and the midnight edges of its window.
   - `order`: `report` holds short labels in the order the report tells them. `logs` holds the same labels, each with its first time in front.
   - `other`: anything without a list of values, such as a verdict or something that did not happen. Do not use it for a claim that names hosts, addresses or times.
 - `result` is `"holds"`, `"wrong"` or `"not checked"`. Every `"wrong"` line has a finding. If any line is `"not checked"`, `sources` is `"flag"` and a finding says which and why.

@@ -70,6 +70,11 @@ class ClaimProblems(unittest.TestCase):
         self.assertIn("10.0.0.5", problems[0])
         self.assertNotIn("10.9.9.9", problems[0])  # only in a search
 
+    def test_run_stamps_and_window_edges_are_not_claims(self) -> None:
+        extra = ["2026-12-24  18:37 UTC", "Window 2018-08-20 00:00 UTC to 2018-08-21 00:00 UTC."]
+        claims = [HOSTS, ORDER, TIME, ADDRESS]
+        self.assertEqual(claim_problems({"claims": claims}, REPORT + extra), [])
+
     def test_wrong_claim_needs_a_finding(self) -> None:
         wrong = (HOSTS, {"logs": ["HOST-A"], "result": "wrong"})
         self.assertIn("no finding", self._problems(wrong)[0])

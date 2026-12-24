@@ -31,6 +31,10 @@ SET_KINDS = frozenset({"hosts", "users", "processes", "addresses", "count"})
 KINDS = SET_KINDS | {"time", "order", "other"}
 ADDRESS = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)")
 CLOCK = re.compile(r"(?<![\d:])\d{2}:\d{2}(?::\d{2})?(?![\d:])")
+# The report's own start and finish stamps, and a window that begins at midnight. No log
+# event can confirm these.
+RUN_STAMP = re.compile(r"\s*\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}(?::\d{2})?(?: UTC)?\s*")
+MIDNIGHT = "00:00"
 STAMPED = re.compile(r"((?:\d{4}-\d{2}-\d{2}[ T])?\d{2}:\d{2}(?::\d{2})?)\s+(.+)")
 
 
@@ -97,12 +101,13 @@ def _claim_problem(claim: dict[str, Any], document: str) -> str | None:
 
 def _uncompared(blocks: list[str], claims: list[dict[str, Any]]) -> list[str]:
     """Addresses and clock times in the report's own words that no claim compared."""
-    prose = "\n".join(b for b in blocks if "index=" not in b)  # a search is not a claim
+    # A search is not a claim.
+    prose = "\n".join(b for b in blocks if "index=" not in b and not RUN_STAMP.fullmatch(b))
     problems = []
     for kind, pattern in (("addresses", ADDRESS), ("time", CLOCK)):
         compared = {m for c in claims if c.get("kind") == kind
                     for v in _values(c, "report") for m in pattern.findall(v)}
-        missing = sorted(set(pattern.findall(prose)) - compared)
+        missing = sorted(set(pattern.findall(prose)) - compared - {MIDNIGHT})
         if missing:
             problems.append(f"In the report but in no {kind} claim: {', '.join(missing)}")
     return problems
