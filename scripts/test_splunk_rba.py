@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+import subprocess
 import sys
 import tarfile
 import unittest
@@ -40,6 +41,12 @@ class RuleTests(unittest.TestCase):
             with self.subTest(rule=name):
                 self.assertLess(int(WRITE.search(self.conf[name]["search"]).group(2)), limit)
 
+    def test_the_scores_the_alert_reads_are_not_cut_short(self) -> None:
+        macros = (splunk_rba.APP_DIR / "default" / "macros.conf").read_text(encoding="utf-8")
+        scores = macros.split("[rba_scores]")[1]
+        self.assertNotRegex(scores, r"\|\s*head\b")
+        self.assertIn("sort 0 ", scores)
+
     def test_rules_follow_the_spl_house_rules(self) -> None:
         for name in self.rules:
             with self.subTest(rule=name):
@@ -60,6 +67,16 @@ class PackTests(unittest.TestCase):
             self.assertTrue(all(n.startswith(splunk_rba.APP + "/") for n in names))
             for member in tar.getmembers():
                 self.assertNotIn(b"\r\n", tar.extractfile(member).read())
+
+    def test_git_ignores_no_app_file(self) -> None:
+        # The repo ignores every data/ folder, and Splunk keeps dashboards in one. Without an
+        # exception the app works here and arrives without its dashboard everywhere else.
+        files = [p.relative_to(REPO).as_posix()
+                 for p in splunk_rba.APP_DIR.rglob("*") if p.is_file()]
+        self.assertIn("splunk/genelabs_rba/default/data/ui/views/risk_overview.xml", files)
+        done = subprocess.run(["git", "check-ignore", "--no-index", *files], cwd=REPO,
+                              capture_output=True, text=True, check=False)
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
 
     def test_identity_aliases_are_unique(self) -> None:
         path = splunk_rba.APP_DIR / "lookups" / "rba_identities.csv"

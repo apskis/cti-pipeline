@@ -18,6 +18,8 @@ config/stakeholders.json.bak
 config/stakeholders.json.part
 # Each company's brand, stakeholders, reports and logs, kept by the console.
 data/
+# Splunk fixes this folder name: it holds the app's dashboard and menu, not company data.
+!splunk/genelabs_rba/default/data/
 # Branding tab saves: the previous version and a write in progress.
 config/companies/**/*.bak
 config/companies/**/*.part

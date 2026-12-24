@@ -1,0 +1,36 @@
+<dashboard version="1.1" theme="light">
+  <label>Risk overview</label>
+  <description>Demo data from BOTSv3 (August 2018), not GeneLabs activity. An alert needs a score of 100 or more from at least two attack stages.</description>
+  <row>
+    <panel>
+      <single>
+        <title>People and accounts over the limit</title>
+        <search><query>`rba_scores` | where score &gt;= `rba_min_score` AND tactics &gt;= `rba_min_tactics` | stats count</query><earliest>0</earliest><latest>now</latest></search>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Risk events recorded</title>
+        <search><query>search index=risk sourcetype=stash | stats count</query><earliest>0</earliest><latest>now</latest></search>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <table>
+        <title>Scores (select a row to see what added up)</title>
+        <search><query>`rba_scores` | eval Status=if(score &gt;= `rba_min_score` AND tactics &gt;= `rba_min_tactics`, "Alert", "Watching") | rename entity as Who score as Score tactics as Stages rule_names as Signals seen_as as "Seen as" | table Who Score Stages Status Signals "Seen as" | head 100</query><earliest>0</earliest><latest>now</latest></search>
+        <option name="drilldown">row</option>
+        <drilldown><set token="who">$row.Who$</set></drilldown>
+      </table>
+    </panel>
+  </row>
+  <row depends="$who$">
+    <panel>
+      <table>
+        <title>Timeline for $who$</title>
+        <search><query>search index=risk sourcetype=stash entity=$who|s$ | sort 200 _time | eval Time=strftime(_time, "%F %T") | rename rule as Signal risk_score as Score tactic as Stage technique as Technique risk_object as "Seen as" events as Events detail as Detail | table Time Signal Score Stage Technique "Seen as" Events Detail</query><earliest>0</earliest><latest>now</latest></search>
+      </table>
+    </panel>
+  </row>
+</dashboard>
