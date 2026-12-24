@@ -37,23 +37,25 @@ Values go into Secrets Manager (AWS) or Key Vault (Azure), entered by April. Nev
 | reporting (Report) | weekly + quarterly | the above, aggregated (Claude does the analysis) |
 | program-console (Measure) | daily, not deployed yet (collector not shipped) | its own KPI data |
 | documentation-sync (Govern) | monthly | the repo's doc set |
-| threat-hunting (Investigate) | daily | Splunk (BOTS data) — **deferred until Splunk is up** |
+| threat-hunting (Investigate) | on demand, local only | Splunk (BOTS v3 demo data) |
 
-## Splunk (gates threat-hunting only)
-- ONE shared instance, **Developer License** (10 GB/day, keeps token auth — the Free license
-  disables auth and breaks the MCP). Dev license was under review.
-- EC2 t3.large, security group locked to April's IP on 8000/8089/22, both clouds' egress IPs
-  allowlisted on 8089.
-- Fill with **BOTS (Boss of the SOC)** datasets (github.com/splunk/botsv3) for synthetic hunt
-  data. Map real index→sourcetype pairs into the `cti-splunk-spl` skill.
-- `SPLUNK_URL=https://<ip>:8089`, `SPLUNK_TOKEN=<token>`. Add to Secrets Manager / Key Vault,
-  then create the threat-hunting task def/job (its deferred step in each runbook).
+## Splunk (threat-hunting only)
+- Runs locally in Docker with a **Developer License** (10 GB/day). The Free license turns
+  token auth off, which breaks the MCP server.
+- Filled with **BOTS v3** (github.com/splunk/botsv3), Splunk's public demo data, in the
+  `botsv3` index. Its events are from 20 August 2018, so a demo hunt sets
+  `HUNT_DATASET=botsv3` and every report says it is demonstration data.
+- Claude reaches it through the Splunk MCP Server app. `core/threatpipe/splunk_launcher.py`
+  is the bridge. Settings: `SPLUNK_MCP_URL`, `SPLUNK_MCP_TOKEN`, `SPLUNK_MCP_VERIFY_TLS`.
+- Steps: `docs/local-setup.md`, "Run a threat hunt".
+- A cloud deployment needs a Splunk its containers can reach, with a certificate they trust,
+  and the first two settings in Secrets Manager or Key Vault. Not built for this POC.
 
 ## Order of operations
 1. Get the three free keys (NVD, OTX, abuse.ch); Shodan already held.
 2. Run the deploy runbook for the target cloud — it builds the image and stands up every
    component except threat-hunting, smoke-testing bulletin-scan first.
-3. Stand up Splunk + BOTS in parallel (the long pole); add threat-hunting when it is live.
+3. Run threat-hunting locally against Splunk with BOTS (see above).
 4. Repeat the other cloud from its runbook for the multi-cloud demonstration.
 
 > The earlier `POC_Step1_AWS_Commands.md` (local Docker build/push) is superseded by

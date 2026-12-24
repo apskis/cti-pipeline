@@ -4,6 +4,7 @@
 #   scripts/run-local.sh reporting --build        # force a rebuild first (after a git pull)
 #   MODE=quarterly scripts/run-local.sh reporting
 #   COMPANY=acme scripts/run-local.sh bulletin-scan   # run for another company
+#   HUNT_DATASET=botsv3 HUNT_ID=TH26-41 scripts/run-local.sh threat-hunting   # one demo hunt
 # Each component keeps its own state in out/<component>/, the same layout as the
 # S3 bucket, so scripts/pull-cloud-state.sh can seed it from a cloud deployment. Any
 # company but GeneLabs keeps it in data/companies/<slug>/out/<component>/ instead, where
@@ -29,7 +30,8 @@ if [ "${2:-}" = "--build" ] || ! docker image inspect "$IMAGE" >/dev/null 2>&1; 
 fi
 
 COMPANY_DIR="data/companies/$COMPANY"
-if [ "$COMPANY" = "genelabs" ]; then OUT="out/$COMPONENT"; else OUT="$COMPANY_DIR/out/$COMPONENT"; fi
+if [ "$COMPANY" = "genelabs" ]; then OUT_ROOT="out"; else OUT_ROOT="$COMPANY_DIR/out"; fi
+OUT="$OUT_ROOT/$COMPONENT"
 # The company folder the console keeps (brand, profile, notes), read only, so a save in
 # the console reaches the next run. Without it the image uses the committed
 # config/companies copy, which only GeneLabs and companies committed there have.
@@ -40,12 +42,20 @@ elif [ ! -f "config/companies/$COMPANY/company.json" ]; then
   echo "unknown company: $COMPANY (add it in the console, Settings, Companies)"; exit 2
 fi
 mkdir -p "$OUT"
+# The hunter reads the packages bulletin-scan wrote, which live in that component's own
+# output folder. Read only: a hunt files reports, it never edits the package it tested.
+PACKAGES=()
+HUNT_PACKAGES="$OUT_ROOT/bulletin-scan/hunts/packages"
+if [ "$COMPONENT" = "threat-hunting" ] && [ -d "$HUNT_PACKAGES" ]; then
+  PACKAGES=(-v "$PWD/$HUNT_PACKAGES:/app/hunt-packages:ro" -e HUNT_PACKAGES_DIR=/app/hunt-packages)
+fi
 # One-off overrides from the shell win over .env, e.g. SKIP_SCAN=1 to build only.
 EXTRA=()
-for name in SKIP_SCAN BUILD_PASSES REVIEW REVIEW_ALL REVIEW_MODEL; do
+for name in SKIP_SCAN BUILD_PASSES REVIEW REVIEW_ALL REVIEW_MODEL HUNT_DATASET HUNT_ID HUNT_LIMIT; do
   [ -n "${!name:-}" ] && EXTRA+=(-e "$name=${!name}")
 done
 docker run --rm --env-file .env \
-  -e COMPONENT="$COMPONENT" -e COMPANY="$COMPANY" -e MODE="${MODE:-weekly}" -e CLOUD=local ${EXTRA[@]+"${EXTRA[@]}"}   ${BRAND[@]+"${BRAND[@]}"} \
+  -e COMPONENT="$COMPONENT" -e COMPANY="$COMPANY" -e MODE="${MODE:-weekly}" -e CLOUD=local ${EXTRA[@]+"${EXTRA[@]}"} \
+  ${BRAND[@]+"${BRAND[@]}"} ${PACKAGES[@]+"${PACKAGES[@]}"} \
   -v "$PWD/$OUT:/app/out" "$IMAGE"
 echo "output: $OUT/"

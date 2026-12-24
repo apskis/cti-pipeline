@@ -1,4 +1,7 @@
 name: threat-hunting
 cadence: "0 14 * * *"        # daily
-enabled_servers: [splunk, enrich, aws-api]   # splunk only once the dev license lands
+# Splunk is the only telemetry. The rest are context: NVD for CVE detail, enrich for public
+# indicators, Shodan for the outside view. aws-api is left out on purpose: a hunt reads logs
+# and has no business holding cloud credentials.
+enabled_servers: [splunk-mcp-server, nvd, enrich, shodan]
 output_prefix: hunts
