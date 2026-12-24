@@ -45,11 +45,14 @@ If the report is about demonstration data, judge it only against what your searc
 
 1. **The logs say what the report says** (`sources`).
    - **Before any search, write down every factual claim about the environment**, wherever it appears: summary, findings, gaps, indicators and appendix. A claim is a host, a user, a count, a time, an order of events, a parent or child process, an address, or that something happened or did not. Split a sentence into its parts: "A and B ran X from parent P, then Q" is a claim about which hosts ran X, a claim about which hosts had parent P, and a claim that X came before Q. A report usually holds 30 or more. This list is the `claims` part of your output.
+   - **Copy the report's own words into `quote`. Never reword a claim.** Then put the values the report gives in `report` and the values your rows show in `logs`, side by side. Fill in `report` from the quote before you search, and `logs` only from rows. A reworded claim is easy to agree with while the sentence itself is wrong.
+   - One claim per behaviour. "X on A and B, and Y on C" is two `hosts` claims: who did X, and who did Y. In `logs`, give every host that did it, not only the ones the report names.
    - Work through the list and settle every line with rows you read in this session. One search can settle several. A line you did not settle is `"not checked"`, never `"holds"`.
    - Rerun the search behind each claim. Compare the rows with the sentence, not with the report's own description of the result.
    - Then **write your own search for the same fact**, built another way. Rerunning a search with a hole in it finds the same hole. Start from the outcome with no filter on who or what caused it, and group by host.
    - Check lists for what is missing, not only for what is wrong. "On hosts A and B" is false if C did it too.
-   - Check the order and the times when the report says one thing led to another.
+   - **Check the order.** Text that tells events in a sequence claims that sequence: "then", "before", "after", "led to", or one sentence after another. Write an `order` claim for each, with the first time of every event.
+   - **Take an address from the act itself**: the rows of the same process or connection, at the same time. A machine can change address within a day, and ordinary visitors reach the same server, so an address seen on the right host or the right page at another hour proves nothing. If the act and the address are in two sources, match them on time.
    - If a search returned as many rows as its cap, the list was cut. Count without the cap.
    - For each claim that something did not happen, was all benign or covers only one host, look for the counterexample.
    - Decode an encoded value the report draws a conclusion from. Work on the whole value. If your output is cut short, pull it in pieces.
@@ -87,7 +90,9 @@ For each item write `state/reviews/<id>.json` under the output folder, using the
     "reasoning": "pass"
   },
   "claims": [
-    {"claim": "one fact from the report", "result": "holds", "evidence": "the search and the rows that settle it, in a few words"}
+    {"quote": "Tool X ran on HOST-A and HOST-B", "kind": "hosts", "report": ["HOST-A", "HOST-B"], "logs": ["HOST-A", "HOST-B", "HOST-C"], "result": "wrong", "evidence": "the search and the rows that settle it, in a few words"},
+    {"quote": "Tool X then opened a connection to 203.0.113.5", "kind": "order", "report": ["tool x", "connection"], "logs": ["09:14:02 tool x", "09:15:40 connection"], "result": "holds", "evidence": "..."},
+    {"quote": "No host ran tool Y", "kind": "other", "result": "holds", "evidence": "..."}
   ],
   "findings": [
     {"claim": "what the report says and where", "problem": "what the logs show instead", "source": "the exact SPL you ran and what it returned", "check": "sources"}
@@ -97,11 +102,18 @@ For each item write `state/reviews/<id>.json` under the output folder, using the
 
 - `verdict` is `"flag"` when there is at least one finding, otherwise `"pass"` with an empty `findings` list.
 - `checks` gives `"pass"` or `"flag"` for each of the five. Each finding names the `check` it belongs to. A report with no CVE passes `cve_facts`. Never mark a check `"pass"` that you did not perform.
-- `claims` is the whole list from check 1. `result` is `"holds"`, `"wrong"` or `"not checked"`. Every `"wrong"` line has a finding. If any line is `"not checked"`, `sources` is `"flag"` and a finding says which and why.
+- `claims` is the whole list from check 1. `kind` is one of:
+  - `hosts`, `users`, `processes`, `addresses`, `count`: the two lists must hold the same values.
+  - `time`: clock times as the report writes them, and the log times that match. Every address and every clock time in the report's text belongs in the `report` list of an `addresses` or `time` claim. One claim can hold all the times in a sentence.
+  - `order`: `report` holds short labels in the order the report tells them. `logs` holds the same labels, each with its first time in front.
+  - `other`: anything without a list of values, such as a verdict or something that did not happen. Do not use it for a claim that names hosts, addresses or times.
+- `result` is `"holds"`, `"wrong"` or `"not checked"`. Every `"wrong"` line has a finding. If any line is `"not checked"`, `sources` is `"flag"` and a finding says which and why.
 - One finding per problem, worst first. The fixer sees only what you write, so give the correct value and the search that shows it.
 - Take `checked_at` from the clock (`date -u`).
 - You may be reviewing a report that was already fixed once. Judge it fresh. Do not pass it because it was revised, and do not repeat an old finding the new version no longer has.
 - `summary` for a pass says what you checked, for example "14 claims checked with 22 searches; all match."
 - If a report cannot be read, write a `"flag"` review whose one finding says so.
+
+**Then check your own list**: `python3 scripts/claim_check.py <review file> <report>`. It compares your two value lists and finds addresses and times you left out. Exit 1 means you are not done. Settle each line it prints by going back to the logs. If the values differ, the claim is `"wrong"` and needs a finding. Never change a value only to make the script pass.
 
 Finish with one line per item: ID, pass or flag, the number of findings and the number of searches you ran.

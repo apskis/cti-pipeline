@@ -98,12 +98,10 @@ class SelfCheckTest(unittest.TestCase):
         return record["open_issues"]
 
     def test_hunt_review_must_show_each_claim_it_settled(self) -> None:
-        held = {"claim": "Six hosts", "result": "holds", "evidence": "dc(host)=6"}
+        held = {"quote": CLEAN[:40], "kind": "other", "result": "holds"}
         self.assertEqual(self._hunt_issues(claims=[held]), [])
         self.assertIn("did not list", self._hunt_issues()[0])
-        self.assertIn("Two users", self._hunt_issues(
-            claims=[held, {"claim": "Two users", "result": "not checked"}])[0])
-        self.assertIn("no finding", self._hunt_issues(claims=[{**held, "result": "wrong"}])[0])
+        self.assertIn("Not checked", self._hunt_issues(claims=[{**held, "result": "not checked"}])[0])
 
     def test_finalize_routes_an_unfixed_document_with_the_fixers_reason(self) -> None:
         self._round(BAD, "pass", 1)

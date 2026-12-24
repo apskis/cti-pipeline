@@ -72,6 +72,7 @@ Read the `cti-splunk-spl` skill first. Where it names a folder this run does not
 8. **Read the rows, not the count.** A short word matches harmless things. Open a sample of hits before you call them a lead.
 9. **Turn the search around before you say something did not happen.** A search that names what you expect finds only the names you thought of. To claim that no X did Y, start from Y with no filter on X: list everything that did Y, grouped and counted, and read every row. For a process that means every parent of the program in question, for a sign in every source, for a connection every program that made it. Work out what each unfamiliar row is before you set it aside, because software often acts through a helper with a different name. A control that shows the source has data is not enough: it does not show that your filter could match.
 10. **If the rows returned equal your cap, the list was cut.** Group it more tightly or raise the cap before you conclude anything from it.
+11. **Take an address from the act itself**: the same process or connection, at the same time. A machine can change address within a day, so an address seen on that host at another hour is not evidence.
 
 Packages lead with CrowdStrike queries, which you cannot run. Rewrite each one that matters as SPL against a source Step 2 found, and record that you did and why. If no source can answer it, that is a gap.
 

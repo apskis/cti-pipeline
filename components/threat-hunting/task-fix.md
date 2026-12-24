@@ -18,6 +18,7 @@ For each issue:
 
 1. **Run the search yourself.** Pass `earliest_time` and `latest_time` as the report's window on every call. Do not take the reviewer's word for it, or the report's.
 2. **If the reviewer is right, correct the fact everywhere it appears**: summary, findings, gaps, indicators, proposed hunts and the evidence appendix. Put the search that proves it, and what it returned, in the appendix entry the sentence cites.
+   **Hold every value you add to the same standard.** The first trial of this pass wrote a new error into a report. Read each new host, time and address from the rows of the act itself. A machine can change address within a day, so an address from another hour is not evidence.
 3. **Follow through.** A corrected fact can change a classification, a confidence or a verdict, or join two findings into one. Change those too, and say why in the reasoning.
 4. **If a lead was left open, settle it** with searches in the same window, then write what you found.
 5. **If a claim cannot be supported, remove it.** Never invent a search, a result or a count.
