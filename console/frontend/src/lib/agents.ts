@@ -70,5 +70,6 @@ export const stageAgent = (key: string): string | null => STAGE_AGENT[key] ?? nu
 /** Which agents produced a kind of document, for the report reader. */
 export function kindAgents(kind: string): string {
   if (kind === "weekly" || kind === "quarterly") return "Written by the Reporter";
+  if (kind === "hunt_report") return `Hunted and written by the ${componentAgent("threat-hunting")}`;
   return "Picked by the Analyst, written by the Writer";
 }

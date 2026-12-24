@@ -162,6 +162,21 @@ What the settings do:
   run says so and stops.
 - `HUNT_ID` picks one package. Without it the newest package with no report is next.
 - `HUNT_LIMIT` is the most hunts in one run, 1 by default and 12 at most.
+- `SELF_CHECK_ROUNDS` is the most review rounds, 3 by default.
+
+After the hunt a separate Reviewer session goes back to Splunk, checks the report's claims
+with its own searches and sends mistakes to a fix session. The verdict is in
+`out/threat-hunting/state/reviews/`, and `out/threat-hunting/state/guardrails/` says whether
+the report was cleared or needs a person. Read that before you use a report: a report file
+exists as soon as the hunt ends, cleared or not. Each round is another Claude session, so a
+hunt with corrections can cost several times the hunt alone. `REVIEW=0` turns the check off.
+
+To check a report you already have, without hunting again:
+
+```powershell
+$env:SKIP_SCAN = "1"; $env:REVIEW_ALL = "1"; .\scripts\run-local.ps1 threat-hunting
+Remove-Item Env:SKIP_SCAN, Env:REVIEW_ALL
+```
 
 Packages come from `out/bulletin-scan/hunts/packages`, mounted read only. The packages
 describe 2026 threats and the demo data is from 2018, so expect many INCONCLUSIVE verdicts.

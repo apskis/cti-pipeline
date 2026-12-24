@@ -35,6 +35,7 @@ describe("agent names", () => {
     expect(stageAgent("deliver")).toBe("Coordinator");
     expect(kindAgents("weekly")).toBe("Written by the Reporter");
     expect(kindAgents("hunt")).toBe("Picked by the Analyst, written by the Writer");
+    expect(kindAgents("hunt_report")).toBe("Hunted and written by the Hunter");
   });
 
   it("uses the same names as the How it's built tab", () => {

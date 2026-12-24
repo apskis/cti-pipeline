@@ -33,6 +33,8 @@ REVIEWS = OUT / "state" / "reviews"
 # register, so there is no prose for a reviewer to check.
 KINDS = {
     "bulletin": re.compile(r"CTI\d{2}-\d{2,}"),
+    # First: a hunt report's name also holds its package's ID. See update_state.KINDS.
+    "hunt_report": re.compile(r"TH\d{2}-\d{2,}[A-Z]?(?:-DEMO)?(?:-\d+)?-Complete\b"),
     "hunt": re.compile(r"TH\d{2}-\d{2,}"),
     "awareness": re.compile(r"AWR-\d{4}-\d{2}-\d{2}"),
 }

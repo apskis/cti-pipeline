@@ -26,6 +26,8 @@ NO_SEARCHES = re.compile(
     r"WebSearch was available and unused|did not run the .{0,20}web searches", re.IGNORECASE
 )
 ENTRY_DATE = re.compile(r"^(\d{4}-\d{2}-\d{2}) \| ")
+# Components whose documents go through the self check loop.
+SELF_CHECKED = ("bulletin-scan", "threat-hunting")
 ASSIGNED_ID = re.compile(r"\b(?:bulletin|hunt):\s*((?:CTI|TH)\d{2}-\d{2,})")
 
 
@@ -142,7 +144,7 @@ def review_stage(runs: list[Run], items: list[Deliverable], day: date) -> Stage:
     sessions = [
         s
         for r in runs
-        if r.component == "bulletin-scan"
+        if r.component in SELF_CHECKED
         for s in r.sessions
         if s.is_self_check and s.started.date() == day
     ]

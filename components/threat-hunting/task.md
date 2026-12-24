@@ -137,7 +137,7 @@ The report path is `<reports_dir>/<YYYY-MM-DD>-<FriendlyName>-<hunt ID>-Complete
 - `doc_title` starts with `DEMO DATA: `
 - `subtitle`, the first entry of `overall_finding.blocks` (label `Demonstration data`) and `closing_note` each carry the brief's `notice` word for word
 - `investigation_note` gives the dataset and its window
-- the file name has `DEMO-` straight after the date
+- the file name has `-DEMO` straight after the hunt ID, for example `2026-12-24-ClickFixInstaller-TH26-41-DEMO-Complete.docx`
 
 Then open the finished file with python-docx and confirm the notice is in it. A demo report without it must not be left in `reports_dir`: fix the spec and build again.
 
@@ -148,6 +148,8 @@ Only after the report is built and saved:
 - Add one line to `$OUTPUT_DIR/state/dedup-log.md`: `<date> | hunt <ID> | dataset <live or botsv3> | <overall verdict> | <report file name>`. Keep every existing line.
 - **Live data only.** Add each new telemetry gap to `$OUTPUT_DIR/registers/telemetry-gap-register.md` as one row: what is missing, which hypothesis it blocked and how often it has been hit. Raise the count on a row that is already there.
 - **Live data only.** If a lead deserves its own hunt, came from evidence in this run, can be tested with the sources you have and is not already covered, write a package for it with the `cti-threat-hunt-package` skill into `pivot_packages_dir`. Its ID is the parent number plus a letter (`TH26-41A`). A later run hunts it. Never start it in this run.
+
+A separate session then checks the report against Splunk and sends back what does not hold up. Do not review your own report here.
 
 If any step failed, do not record the hunt as done. Say what failed and what files are left.
 

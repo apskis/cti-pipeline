@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 
-from conftest import DAY, _session
+from conftest import DAY, _docx, _session
 
 from cti_console.config import Settings
 from cti_console.deliverables import scan
@@ -107,3 +107,30 @@ def test_review_stage_counts_flags_from_that_day(settings: Settings) -> None:
 def test_review_stage_without_a_reviewer_pass(settings: Settings) -> None:
     stages = {st["key"]: st for st in build_summary(settings)["stages"]}  # type: ignore[union-attr]
     assert stages["review"]["status"] == "unknown"
+
+
+def test_hunt_report_and_its_package_are_two_documents(settings: Settings) -> None:
+    """They share a hunt ID; neither may hide the other or borrow its verdict."""
+    name = "2026-12-24-Sample-TH26-01-DEMO-Complete.docx"
+    # "Pending Review" marks a broken package but is normal in a report.
+    body = ["TH26-01", "[Pending Review]"] + [f"Report paragraph {i}." for i in range(35)]
+    _docx(settings.out_dir / "threat-hunting/hunts/archive/demo-botsv3" / name, body)
+    _write(settings, "TH26-01", {"verdict": "pass"})
+    _write(settings, "TH26-01-DEMO-Complete", {**FLAG, "id": "TH26-01-DEMO-Complete"})
+    items = _items(settings)
+    package, report = items["TH26-01"], items["TH26-01-DEMO-Complete"]
+    assert (package.kind, package.review.verdict) == ("hunt", "pass")  # type: ignore[attr-defined]
+    assert (report.kind, report.status) == ("hunt_report", "ok")  # type: ignore[attr-defined]
+    assert report.review.verdict == "flag"  # type: ignore[attr-defined]
+
+
+def test_review_stage_counts_a_hunt_review(settings: Settings) -> None:
+    log = settings.out_dir / "threat-hunting/state/cost-log.jsonl"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    rows = [
+        _session(f"{DAY}T19:00:00+00:00", "scan", 7.0, 16, component="threat-hunting"),
+        _session(f"{DAY}T19:10:00+00:00", "review-1", 3.0, 8, component="threat-hunting"),
+    ]
+    log.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    stages = {st["key"]: st for st in build_summary(settings)["stages"]}  # type: ignore[union-attr]
+    assert stages["review"]["status"] == "ok"

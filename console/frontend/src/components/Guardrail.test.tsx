@@ -87,6 +87,11 @@ describe("GuardrailPanel", () => {
     expect(screen.queryByRole("list", { name: "Needs you" })).not.toBeInTheDocument();
   });
 
+  it("shows the self check for a hunt report", () => {
+    render(<GuardrailPanel kind="hunt_report" guardrail={FIXED} />);
+    expect(screen.getByText("Fixed itself")).toBeInTheDocument();
+  });
+
   it("says when a document has not been checked, and stays out of the CVE brief", () => {
     const { rerender } = render(<GuardrailPanel kind="awareness" guardrail={null} />);
     expect(screen.getByText(/Not through the AI self check yet/)).toBeInTheDocument();
