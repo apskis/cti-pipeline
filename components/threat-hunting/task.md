@@ -70,6 +70,8 @@ Read the `cti-splunk-spl` skill first. Where it names a folder this run does not
 6. Run searches one at a time.
 7. **A zero needs a control.** When a search returns nothing, run a wider one on the same source to prove the source and the field have data in the window. Without that, the zero proves nothing.
 8. **Read the rows, not the count.** A short word matches harmless things. Open a sample of hits before you call them a lead.
+9. **Turn the search around before you say something did not happen.** A search that names what you expect finds only the names you thought of. To claim that no X did Y, start from Y with no filter on X: list everything that did Y, grouped and counted, and read every row. For a process that means every parent of the program in question, for a sign in every source, for a connection every program that made it. Work out what each unfamiliar row is before you set it aside, because software often acts through a helper with a different name. A control that shows the source has data is not enough: it does not show that your filter could match.
+10. **If the rows returned equal your cap, the list was cut.** Group it more tightly or raise the cap before you conclude anything from it.
 
 Packages lead with CrowdStrike queries, which you cannot run. Rewrite each one that matters as SPL against a source Step 2 found, and record that you did and why. If no source can answer it, that is a gap.
 
@@ -78,6 +80,8 @@ Packages lead with CrowdStrike queries, which you cannot run. Rewrite each one t
 **Seed.** Read the package text. List each hypothesis, the behaviour it predicts, its indicators and its queries. Every hypothesis is a separate claim and each gets its own verdict. Run the seed searches.
 
 **Pivot.** A hit is a lead, not a conclusion. Follow the host, user, address, domain, hash or parent process into the other sources. Go up to three levels deep. Stop a thread when it yields nothing new, is benign with evidence, or has left the hypothesis. Something real but unrelated is an Informational finding.
+
+**Test the behaviour on every platform the data covers**, even when the package names one the data lacks. The verdict may still be INCONCLUSIVE, but the closest match you found is a finding of its own, near the top of the report, with the hosts, the times and how it differs from the package.
 
 **Compare with normal.** Count how many hosts or users show the behaviour before calling it suspicious. Something on every host is infrastructure. The same thing on two is a lead. Say which.
 
@@ -100,7 +104,7 @@ Never send an internal host name, user name or private address to a connector.
 
 For each, give the confidence and its reason, the searches behind it, the coverage caveat and what would change the verdict. Then give one overall verdict.
 
-**Check your own reasoning.** Read the `cti-analytic-standards` skill. The hypothesis is what you test, not what you set out to prove, so look for evidence against it. For each verdict and each Suspicious or Confirmed Compromise finding, name at least one other explanation and the evidence that separates it from yours. State confidence as High, Moderate or Low in its own sentence. Never claim something was checked unless a result in this session shows it.
+**Check your own reasoning.** Read the `cti-analytic-standards` skill. The hypothesis is what you test, not what you set out to prove, so look for evidence against it. For each verdict and each Suspicious or Confirmed Compromise finding, name at least one other explanation and the evidence that separates it from yours. State confidence as High, Moderate or Low in its own sentence. Never claim something was checked unless a result in this session shows it. Then list every sentence in your draft that says something was absent, never happened or was all benign. For each one, name the turned around search from Step 4 rule 9 that supports it. If there is none, run it now or cut the sentence. Word what is left no wider than the search: "no curl command fed a shell in Sysmon" is not "no install behaviour".
 
 Classify each finding as Confirmed Compromise, Suspicious Activity, Benign/False Positive, Inconclusive, Environmental Gap, Detection Engineering Need or Informational/Context.
 
@@ -111,6 +115,7 @@ Use the `cti-threat-hunt-report` skill for the spec and the layout. These points
 - Engine: Splunk only. Leave out the `falcon` array. Put the searches you ran in `queries`, each with its result. `meta.engines` is `Splunk (executed)`.
 - Work in `$OUTPUT_DIR/state/_work/<hunt ID>/`. Write `spec.json` there. The skill's restyle script is printed near the end of its SKILL.md: copy it word for word to `restyle_report.py` in the same folder.
 - Every claim about the environment carries an `{{En}}` marker with an `evidence_appendix` entry holding the exact SPL and its result. A claim with no search behind it is cut.
+- Take the start and end times from the clock (`date -u`), at the start of Step 2 and just before you build. Never estimate them.
 - Always set `closing_note`. The builder's default says CrowdStrike queries were run, which is false here.
 - Put follow on ideas in `proposed_hunts`. Use the disposition "Queued for review", "Blocked - telemetry gap" or "Handed to April". Something only a person can do, such as looking at a host, goes here and in the recommendations.
 - April's style: short, plain sentences, no hyphenated compound modifiers.
