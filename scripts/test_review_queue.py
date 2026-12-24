@@ -99,6 +99,14 @@ class Candidates(unittest.TestCase):
         self.assertEqual(found, dict.fromkeys(
             ("TH26-01-Complete", "TH26-01-DEMO-Complete", "TH26-02A-2-Complete"), "hunt_report"))
 
+    def test_threat_hunting_reviews_only_finished_reports(self) -> None:
+        self._doc("hunts/packages/TH26-41A-Pivot.docx", "TH26-41A", paras=35)
+        self._doc("hunts/archive/2026-12-24-H-TH26-41-Complete.docx", "TH26-41", paras=35)
+        hunting = [i["id"] for i in rq.candidates(None, "threat-hunting")]
+        self.assertEqual(hunting, ["TH26-41-Complete"])
+        bulletin = {i["kind"] for i in rq.candidates(None, "bulletin-scan")}
+        self.assertIn("hunt", bulletin)  # its packages are still reviewed
+
     def test_report_ids_match_the_deliverables_index(self) -> None:
         import update_state
 

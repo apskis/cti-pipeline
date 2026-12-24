@@ -39,6 +39,11 @@ KINDS = {
     "awareness": re.compile(r"AWR-\d{4}-\d{2}-\d{2}"),
 }
 
+# Components whose reviewer handles only some kinds. A hunt can also write a package for a
+# later hunt; the hunt reviewer checks finished reports against the logs, and a package has
+# no results to check.
+COMPONENT_KINDS = {"threat-hunting": frozenset({"hunt_report"})}
+
 
 def identify(path: Path) -> tuple[str, str] | None:
     """(id, kind) from a filename, or None when it is not a reviewable document."""
@@ -58,8 +63,9 @@ def is_reviewed(ident: str, doc: Path) -> bool:
     return review.exists() and review.stat().st_mtime >= doc.stat().st_mtime
 
 
-def candidates(since: float | None) -> list[dict[str, str]]:
-    """Unreviewed, complete documents, newest copy of each ID, newest first."""
+def candidates(since: float | None, component: str = "") -> list[dict[str, str]]:
+    """Unreviewed, complete documents this component reviews, newest copy of each ID first."""
+    kinds = COMPONENT_KINDS.get(component, frozenset(KINDS))
     files = sorted(
         (f for f in OUT.rglob("*.docx") if f.relative_to(OUT).parts[0] != "state"),
         key=lambda f: f.stat().st_mtime,
@@ -69,7 +75,7 @@ def candidates(since: float | None) -> list[dict[str, str]]:
     items: list[dict[str, str]] = []
     for doc in files:
         found = identify(doc)
-        if found is None or found[0] in seen:
+        if found is None or found[1] not in kinds or found[0] in seen:
             continue
         ident, kind = found
         seen.add(ident)
@@ -93,7 +99,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=OUT / "state" / "_work" / "review.json")
     args = ap.parse_args()
 
-    items = candidates(args.since)
+    items = candidates(args.since, os.environ.get("COMPONENT", ""))
     if not items:
         print("[review] nothing to review: every document built this run already has a review")
         return 3
