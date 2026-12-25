@@ -213,8 +213,33 @@ fi
 # documents are built and still worth shipping. REVIEW=0 turns the loop off; REVIEW_ALL=1
 # reviews older unreviewed documents too (REVIEW_BATCH at a time), e.g. with SKIP_SCAN=1.
 # FIX_MODEL defaults to the reviewer's model, because fixing reasoning is judgement.
+#
+# A component with task-questions.md also gets a blind check each round, before the review.
+# A reviewer who can see a report tends to agree with it, so one session turns the report
+# into questions, a second answers them from the logs without the report, and
+# blind_check.py compares the two. self_check.py sends the differences to the fix pass.
 REVIEW_TASK="$PROMPTS/task-review.md"
 FIX_TASK="$PROMPTS/task-fix.md"
+blind_check() {
+  # A folder outside the output, and OUTPUT_DIR unset for the answers, so that the session
+  # answering the questions is never told where the report is.
+  local round="$1" folder=/app/blind
+  rm -rf "$folder" "$OUTPUT_DIR/state/_work/questions" && mkdir -p "$folder" || return 1
+  echo "[entrypoint] self check round $round: blind check"
+  run_claude "question-$round" \
+    "Read ${PROMPTS}/task-questions.md and write the questions for every document listed in ${REVIEW_LIST}. The output folder is ${OUTPUT_DIR}. Report one line per document." \
+    ${REVIEW_MODEL:+--model "$REVIEW_MODEL"} --disallowedTools Edit Write mcp__splunk-mcp-server || return 1
+  python3 scripts/blind_check.py prepare --list "$REVIEW_LIST" --dir "$folder" || return 1
+  cp "$PROMPTS/task-answers.md" "$folder/task.md" || return 1
+  (
+    unset OUTPUT_DIR
+    run_claude "answer-$round" \
+      "Read ${folder}/task.md and answer the questions in every questions.json under ${folder}. Report one line per file." \
+      ${REVIEW_MODEL:+--model "$REVIEW_MODEL"} --disallowedTools Edit Write WebSearch WebFetch
+  ) || return 1
+  python3 scripts/blind_check.py compare --list "$REVIEW_LIST" --dir "$folder"
+}
+
 if [ -f "$REVIEW_TASK" ] && [ "${REVIEW:-1}" != "0" ]; then
   REVIEW_LIST="$OUTPUT_DIR/state/_work/review.json"
   FIX_LIST="$OUTPUT_DIR/state/_work/fix.json"
@@ -225,6 +250,10 @@ if [ -f "$REVIEW_TASK" ] && [ "${REVIEW:-1}" != "0" ]; then
   rm -rf "$OUTPUT_DIR/state/_work/fixes"
   for round in $(seq 1 "$ROUNDS"); do
     python3 scripts/review_queue.py "${SINCE[@]}" --batch "${REVIEW_BATCH:-6}" --out "$REVIEW_LIST" || break  # 3 = nothing to review
+    if [ -f "$PROMPTS/task-questions.md" ] && ! blind_check "$round"; then
+      echo "[entrypoint] blind check failed in round $round; unreviewed documents ship and REVIEW_ALL=1 reviews them later"
+      break
+    fi
     echo "[entrypoint] self check round $round of $ROUNDS: reviewer model=${REVIEW_MODEL:-plan default}"
     # The prompt comes first: --disallowedTools takes a list and would swallow it.
     if ! run_claude "review-$round" \

@@ -88,6 +88,25 @@ class SelfCheckTest(unittest.TestCase):
         self.assertEqual(gates["sources"], "pass")
         self.assertEqual(gates["reasoning"], "unchecked")
 
+    def _hunt_record(self, blind: dict | None) -> dict:
+        (self.out / "h.md").write_text(CLEAN, encoding="utf-8")
+        sc.write_json(self.out / "state" / "reviews" / "TH26-01-Complete.json",
+                      {"verdict": "pass", "checks": ALL_PASS, "findings": []})
+        if blind is not None:
+            sc.write_json(self.out / "state" / "blind" / "TH26-01-Complete.json", blind)
+        item = {"id": "TH26-01-Complete", "kind": "hunt_report", "path": "h.md"}
+        return sc.record_item(item, 1, 3)
+
+    def test_hunt_report_needs_a_clean_blind_check_as_well_as_a_pass(self) -> None:
+        self.assertEqual(self._hunt_record({"mismatches": []})["status"], "verified")
+        row = {"quote": "X ran on A", "question": "Where did X run?", "report": ["A"], "logs": ["A", "B"]}
+        record = self._hunt_record({"mismatches": [row]})
+        self.assertEqual((record["status"], record["gates"]["sources"]), ("fixing", "flag"))
+        self.assertIn("found A, B", record["open_issues"][0])
+
+    def test_hunt_report_without_a_blind_check_is_not_cleared(self) -> None:
+        self.assertIn("did not finish", self._hunt_record(None)["open_issues"][0])
+
     def test_finalize_routes_an_unfixed_document_with_the_fixers_reason(self) -> None:
         self._round(BAD, "pass", 1)
         note = self.out / "state" / "_work" / "fixes" / "CTI26-01.md"

@@ -34,6 +34,9 @@ KINDS = {
     # two digits or more: with a fixed \d{2} a file named CTI26-105 matched nothing, so it
     # was left out of the index and the next ID stayed at 100
     "bulletin": re.compile(r"\bCTI(\d{2})-(\d{2,})\b"),
+    # Before "hunt": a finished report carries its package's ID, and the two are different
+    # documents. The ID keeps the ending, so each has its own index row and its own review.
+    "hunt_report": re.compile(r"\bTH(\d{2})-(\d{2,})[A-Z]?(?:-DEMO)?(?:-\d+)?-Complete\b"),
     "hunt": re.compile(r"\bTH(\d{2})-(\d{2,})\b"),
     "awareness": re.compile(r"\bAWR-\d{4}-\d{2}-\d{2}\b"),
     "cve_brief": re.compile(r"\bCVE-VM-\d{4}-\d{2}-\d{2}\b"),
@@ -60,11 +63,11 @@ def collect() -> dict[str, list[tuple[str, Path]]]:
     """
     found: dict[str, list[tuple[str, Path]]] = {}
     files = sorted(_docx_files(), key=lambda f: f.stat().st_mtime, reverse=True)
-    for kind, pattern in KINDS.items():
-        for f in files:
-            m = pattern.search(f.name)
-            if m:
+    for f in files:
+        for kind, pattern in KINDS.items():
+            if m := pattern.search(f.name):
                 found.setdefault(kind, []).append((m.group(0), f))
+                break  # the first kind that matches owns the file
     return found
 
 

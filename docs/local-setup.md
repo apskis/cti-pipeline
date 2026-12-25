@@ -162,6 +162,37 @@ What the settings do:
   run says so and stops.
 - `HUNT_ID` picks one package. Without it the newest package with no report is next.
 - `HUNT_LIMIT` is the most hunts in one run, 1 by default and 12 at most.
+- `SELF_CHECK_ROUNDS` is the most review rounds, 3 by default.
+
+After the hunt the report is checked, in up to three rounds:
+
+1. **Blind check.** One session turns the report into questions with the answers left out. A
+   second session answers them from Splunk without being shown the report. Code compares the
+   two, and also lists any address, clock time or host in the report that no question covered.
+2. **Review.** The Reviewer reads the report and checks whether the searches support its
+   conclusions, and whether a lead was left open.
+3. **Fix.** A fix session settles every difference in Splunk and rebuilds the report. The next
+   round starts again with fresh questions.
+
+`out/threat-hunting/state/guardrails/` says whether the report was cleared or needs a person,
+and `out/threat-hunting/state/blind/` holds every question and answer. Read the first before
+you use a report: a report file exists as soon as the hunt ends, cleared or not. Cleared means
+the checks found nothing more to fix, not that every line is right, so check the facts you plan
+to act on. `REVIEW=0` turns the checks off.
+
+Expect the checks to cost far more than the hunt. In the trial, three rounds on one finished
+report took about 3 hours 25 minutes and $67 at API prices, against $7 for the hunt. They
+corrected three known errors that earlier checks had missed, but the report still ended as
+needing a person. One open issue was a real error. The other three were not: two answers came
+from a different log or left out a step, and one question was wider than the sentence it
+tested. A second real error was missed by every check.
+
+To check a report you already have, without hunting again:
+
+```powershell
+$env:SKIP_SCAN = "1"; $env:REVIEW_ALL = "1"; .\scripts\run-local.ps1 threat-hunting
+Remove-Item Env:SKIP_SCAN, Env:REVIEW_ALL
+```
 
 Packages come from `out/bulletin-scan/hunts/packages`, mounted read only. The packages
 describe 2026 threats and the demo data is from 2018, so expect many INCONCLUSIVE verdicts.

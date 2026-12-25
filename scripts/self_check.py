@@ -36,9 +36,10 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO / "core" / "tools"))
+sys.path[:0] = [str(REPO / "core" / "tools"), str(REPO / "scripts")]
 
 import analytic_lint  # noqa: E402
+from blind_check import blind_issues  # noqa: E402
 
 OUT = Path(os.environ.get("OUTPUT_DIR", "out")).resolve()
 
@@ -114,6 +115,10 @@ def record_item(item: dict[str, str], round_no: int, max_rounds: int) -> dict[st
     lint = lint_document(doc) if doc.exists() else []
     gates = gate_results(review, lint)
     issues = open_issues(review, lint)
+    is_hunt = item.get("kind") == "hunt_report" and doc.exists()
+    if is_hunt and (blind := blind_issues(OUT, ident, doc)):
+        issues += blind
+        gates["sources"] = "flag"
     # A gate the reviewer flagged fails the document even if its overall verdict says pass.
     failed = (
         bool(issues) or (review or {}).get("verdict") != "pass" or "flag" in gates.values()

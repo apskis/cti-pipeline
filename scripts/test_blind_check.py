@@ -1,0 +1,132 @@
+"""The code half of the blind check: complete questions, no hints, honest comparing."""
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import blind_check as bc  # noqa: E402
+
+REPORT = [
+    "A download ran on HOST-A.E7 Stagers then ran at 10:01 on HOST-A and HOST-B.",
+    "Parents were p.exe on HOST-A, and q.exe on HOST-B.",
+    "The source was 10.0.0.5.",
+    "index=x src=10.9.9.9 earliest=1",
+    "2026-12-24  18:37 UTC",
+]
+
+
+def ask(quote: str, kind: str, question: str, *report: str) -> dict[str, Any]:
+    return {"quote": quote, "kind": kind, "question": question, "report": list(report)}
+
+
+DOWNLOAD = ask("A download ran on HOST-A", "hosts", "Where did the download run?", "HOST-A")
+STAGERS = ask("Stagers then ran at 10:01 on HOST-A and HOST-B", "hosts",
+              "Where did stagers run?", "HOST-A", "HOST-B")
+ORDER = ask("A download ran on HOST-A. Stagers then ran", "order",
+            "When did each first happen?", "stagers", "download")
+TIME = ask("Stagers then ran at 10:01", "time", "When did stagers run?", "10:01")
+PARENT_P = ask("Parents were p.exe on HOST-A", "hosts", "Where did p.exe start one?", "HOST-A")
+PARENT_Q = ask("and q.exe on HOST-B", "hosts", "Where did q.exe start one?", "HOST-B")
+ADDRESS = ask("The source was 10.0.0.5", "addresses", "Where did it connect from?", "10.0.0.5")
+ALL = [DOWNLOAD, STAGERS, ORDER, TIME, PARENT_P, PARENT_Q, ADDRESS]
+
+
+def sheet(questions: list[dict[str, Any]], **extra: Any) -> dict[str, Any]:
+    return {"window": {"earliest": 1, "latest": 2}, "hosts": ["HOST-A", "HOST-B.corp.example"],
+            "questions": questions, **extra}
+
+
+def without(*gone: dict[str, Any]) -> list[dict[str, Any]]:
+    return [q for q in ALL if q not in gone]
+
+
+class Questions(unittest.TestCase):
+    def _problems(self, questions: list[dict[str, Any]], **extra: Any) -> list[str]:
+        return bc.question_problems(sheet(questions, **extra), REPORT)
+
+    def test_complete_list_passes(self) -> None:
+        self.assertEqual(self._problems(ALL), [])
+
+    def test_left_out_values_and_sequences_are_listed(self) -> None:
+        self.assertIn("10.0.0.5", self._problems(without(ADDRESS))[0])
+        self.assertIn("10:01", self._problems(without(TIME))[0])
+        self.assertIn("order", self._problems(without(ORDER))[0])
+        self.assertIn("host-b", self._problems(without(PARENT_Q))[0])
+
+    def test_two_behaviours_cannot_share_one_question(self) -> None:
+        both = {**PARENT_P, "quote": "Parents were p.exe on HOST-A, and q.exe on HOST-B"}
+        self.assertIn("Quote only", self._problems([*without(PARENT_P), both])[0])
+
+    def test_question_that_gives_away_the_answer_is_refused(self) -> None:
+        leaky = {**ADDRESS, "question": "Did it connect from 10.0.0.5?"}
+        self.assertIn("gives away", self._problems([*without(ADDRESS), leaky])[0])
+
+    def test_reworded_quote_is_refused(self) -> None:
+        reworded = {**ADDRESS, "quote": "It came from 10.0.0.5"}
+        self.assertIn("Not a quote", self._problems([*without(ADDRESS), reworded])[0])
+
+    def test_sentence_set_aside_needs_a_reason(self) -> None:
+        aside = {"quote": "The source was 10.0.0.5."}
+        self.assertTrue(self._problems(without(ADDRESS), skipped=[aside]))
+        reasoned = {**aside, "reason": "a repeat"}
+        self.assertEqual(self._problems(without(ADDRESS), skipped=[reasoned]), [])
+
+
+class Comparing(unittest.TestCase):
+    def _differs(self, question: dict[str, Any], *values: str) -> bool:
+        answers = {"answers": [{"id": "q1", "values": list(values)}]}
+        return bool(bc.mismatches(sheet([question]), answers))
+
+    def test_blind_sheet_holds_nothing_the_report_says(self) -> None:
+        text = json.dumps(bc.blind_sheet(sheet(ALL)))
+        for secret in ("HOST-A", "HOST-B", "10.0.0.5", "10:01", "quote"):
+            self.assertNotIn(secret, text)
+        order = bc.blind_sheet(sheet([ORDER]))["questions"][0]
+        self.assertEqual(order["items"], ["download", "stagers"])  # sorted, whatever was said
+
+    def test_hosts(self) -> None:
+        self.assertFalse(self._differs(STAGERS, "host-b.corp.example", "HOST-A"))
+        self.assertTrue(self._differs(STAGERS, "HOST-A", "HOST-B", "HOST-C"))
+
+    def test_order_uses_the_first_time_of_each_event(self) -> None:
+        self.assertFalse(self._differs(ORDER, "09:59:48 stagers", "11:57:15 download"))
+        self.assertTrue(self._differs(ORDER, "11:00:00 stagers", "09:57:15 download"))
+        self.assertTrue(self._differs(ORDER, "stagers", "download"))
+
+    def test_address_time_and_user(self) -> None:
+        self.assertTrue(self._differs(ADDRESS, "10.0.0.9"))
+        self.assertFalse(self._differs(TIME, "10:01:41", "11:28:40"))
+        self.assertTrue(self._differs(TIME, "10:02:00"))
+        user = ask("x", "users", "Who?", "CORP\\ann")
+        self.assertFalse(self._differs(user, "ann"))
+
+    def test_no_answer_is_a_difference(self) -> None:
+        self.assertTrue(self._differs(ADDRESS))
+
+    def test_whole_path_from_questions_to_issues(self) -> None:
+        out, folder = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        self.addCleanup(setattr, bc, "OUT", bc.OUT)
+        bc.OUT = out
+        doc = out / "h.md"
+        doc.write_text("\n\n".join(REPORT), encoding="utf-8")
+        batch = [{"id": "TH26-01-Complete", "path": "h.md"}]
+        self.assertEqual(bc.cmd_prepare(batch, folder), 1)  # no question list yet
+        bc._write(bc._sheet_path("TH26-01-Complete"), sheet(ALL))
+        self.assertEqual(bc.cmd_prepare(batch, folder), 0)
+        self.assertEqual(bc.cmd_compare(batch, folder), 1)  # no answers yet
+        good = [["HOST-A"], ["HOST-A", "HOST-B"], ["09:00:00 stagers", "10:00:00 download"],
+                ["10:01:41"], ["HOST-A"], ["HOST-B"], ["10.0.0.9"]]
+        answers = [{"id": f"q{i}", "values": v} for i, v in enumerate(good, 1)]
+        bc._write(folder / "TH26-01-Complete" / "answers.json", {"answers": answers})
+        self.assertEqual(bc.cmd_compare(batch, folder), 0)
+        [only] = bc.blind_issues(out, "TH26-01-Complete", doc)
+        self.assertIn("found 10.0.0.9", only)
+
+
+if __name__ == "__main__":
+    unittest.main()

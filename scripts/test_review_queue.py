@@ -85,6 +85,45 @@ class Candidates(unittest.TestCase):
         kinds = {i["id"]: i["kind"] for i in rq.candidates(None)}
         self.assertEqual(kinds, {"TH26-01": "hunt", "AWR-2026-11-12": "awareness"})
 
+    def test_hunt_report_is_not_mistaken_for_its_package(self) -> None:
+        now = time.time()
+        self._doc("hunts/packages/TH26-01-H.docx", "TH26-01", paras=35, mtime=now - 100)
+        self._review("TH26-01", now)  # the package passed; that says nothing about the report
+        report = self._doc("hunts/archive/2026-12-24-H-TH26-01-Complete.docx", "TH26-01", paras=35)
+        d = docx.Document(str(report))
+        d.add_paragraph("Reviewed By: [Pending Review]")  # normal in a report, not in a package
+        d.save(str(report))
+        self._doc("hunts/archive/demo-botsv3/2026-12-24-H-TH26-01-DEMO-Complete.docx", "TH26-01", paras=35)
+        self._doc("hunts/archive/2026-12-25-H-TH26-02A-2-Complete.docx", "TH26-02A", paras=35)
+        found = {i["id"]: i["kind"] for i in rq.candidates(None)}
+        self.assertEqual(found, dict.fromkeys(
+            ("TH26-01-Complete", "TH26-01-DEMO-Complete", "TH26-02A-2-Complete"), "hunt_report"))
+
+    def test_threat_hunting_reviews_only_finished_reports(self) -> None:
+        self._doc("hunts/packages/TH26-41A-Pivot.docx", "TH26-41A", paras=35)
+        self._doc("hunts/archive/2026-12-24-H-TH26-41-Complete.docx", "TH26-41", paras=35)
+        hunting = [i["id"] for i in rq.candidates(None, "threat-hunting")]
+        self.assertEqual(hunting, ["TH26-41-Complete"])
+        bulletin = {i["kind"] for i in rq.candidates(None, "bulletin-scan")}
+        self.assertIn("hunt", bulletin)  # its packages are still reviewed
+
+    def test_report_ids_match_the_deliverables_index(self) -> None:
+        import update_state
+
+        name = "2026-12-24-H-TH26-41A-DEMO-2-Complete.docx"
+        first = next((m.group(0), k) for k, p in update_state.KINDS.items() if (m := p.search(name)))
+        self.assertEqual(rq.identify(Path(name)), first)
+
+
+class HuntPrompts(unittest.TestCase):
+    def test_reviewer_answers_every_gate(self) -> None:
+        import self_check
+
+        prompt = (Path(__file__).parent.parent / "components/threat-hunting/task-review.md").read_text(encoding="utf-8")
+        for gate in self_check.GATES:
+            if gate != "wording":  # decided by the linter in code
+                self.assertIn(f'"{gate}": ', prompt)
+
 
 if __name__ == "__main__":
     unittest.main()
