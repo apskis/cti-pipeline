@@ -164,15 +164,28 @@ What the settings do:
 - `HUNT_LIMIT` is the most hunts in one run, 1 by default and 12 at most.
 - `SELF_CHECK_ROUNDS` is the most review rounds, 3 by default.
 
-After the hunt a separate Reviewer session goes back to Splunk, checks the report's claims
-with its own searches and sends mistakes to a fix session. The verdict is in
-`out/threat-hunting/state/reviews/`, and `out/threat-hunting/state/guardrails/` says whether
-the report was cleared or needs a person. Read that before you use a report: a report file
-exists as soon as the hunt ends, cleared or not. Cleared means the Reviewer found nothing
-more to fix, not that every line is right: the trial report was cleared with three small
-errors still in it, one of them added by the fix session. Check the facts you plan to act on.
-Each round is another Claude session, so a hunt with corrections can cost several times the
-hunt alone. `REVIEW=0` turns the check off.
+After the hunt the report is checked, in up to three rounds:
+
+1. **Blind check.** One session turns the report into questions with the answers left out. A
+   second session answers them from Splunk without being shown the report. Code compares the
+   two, and also lists any address, clock time or host in the report that no question covered.
+2. **Review.** The Reviewer reads the report and checks whether the searches support its
+   conclusions, and whether a lead was left open.
+3. **Fix.** A fix session settles every difference in Splunk and rebuilds the report. The next
+   round starts again with fresh questions.
+
+`out/threat-hunting/state/guardrails/` says whether the report was cleared or needs a person,
+and `out/threat-hunting/state/blind/` holds every question and answer. Read the first before
+you use a report: a report file exists as soon as the hunt ends, cleared or not. Cleared means
+the checks found nothing more to fix, not that every line is right, so check the facts you plan
+to act on. `REVIEW=0` turns the checks off.
+
+Expect the checks to cost far more than the hunt. In the trial, three rounds on one finished
+report took about 3 hours 25 minutes and $67 at API prices, against $7 for the hunt. They
+corrected three known errors that earlier checks had missed, but the report still ended as
+needing a person. One open issue was a real error. The other three were not: two answers came
+from a different log or left out a step, and one question was wider than the sentence it
+tested. A second real error was missed by every check.
 
 To check a report you already have, without hunting again:
 
