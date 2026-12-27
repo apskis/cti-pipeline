@@ -8,7 +8,7 @@ A reviewer who can see the report tends to agree with it. That is why the other 
 
 ## Input
 
-`state/_work/review.json` under the output folder (`$OUTPUT_DIR`) lists this batch: for each item an `id` and the `path` of the report, relative to the output folder. Read all of it, body, tables and appendix:
+`state/_work/blind.json` under the output folder (`$OUTPUT_DIR`) lists this batch: for each item an `id` and the `path` of the report, relative to the output folder. Read all of it, body, tables and appendix:
 
 ```
 python3 - <<'PY'
@@ -45,7 +45,8 @@ Rules:
 - **One behaviour per question.** "P on A and B, and Q on C" is two `hosts` questions: who did P, quoting only the words about A and B, and who did Q, quoting only the words about C.
 - **Ask for the whole set.** "On which hosts did P run?", never "Did P run on A?".
 - **Every sequence gets an `order` question.** Text that tells events one after another claims that order, with or without the word "then". The quote may run over two sentences. Labels must say exactly which event is meant and must not hint at the order.
-- **What did not happen gets a `yesno` question** about the outcome, with no filter on the program or cause the report thought of.
+- **A `time` question is about one act.** Four acts at four times are four questions, each quoting only its own words, so that a step cannot be left out of the answer.
+- **What did not happen gets a `yesno` question exactly as wide as the sentence.** Keep every limit the sentence states: "no download with curl or wget was run by a shell" asks about curl and wget, not about every download. Add no limit it does not state: if it says "no download was run by a shell", do not name a tool or a host.
 - An address needs a question about the act it belongs to, so that it cannot be answered from other traffic.
 - A question must stand alone. Do not mention the report, a finding, or that anything might be wrong.
 - Skip nothing silently. A sentence that states no fact about the logs, or repeats a fact you already ask about, goes in `skipped` with the reason. A repeat with a different value is not a repeat: ask about it.

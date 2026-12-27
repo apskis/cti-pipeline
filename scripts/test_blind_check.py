@@ -1,6 +1,7 @@
 """The code half of the blind check: complete questions, no hints, honest comparing."""
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -105,6 +106,16 @@ class Comparing(unittest.TestCase):
         user = ask("x", "users", "Who?", "CORP\\ann")
         self.assertFalse(self._differs(user, "ann"))
 
+    def test_times_from_two_logs_may_differ_by_a_few_seconds(self) -> None:
+        exact = ask("x", "time", "When?", "11:05:43")
+        self.assertFalse(self._differs(exact, "11:05:40"))
+        self.assertTrue(self._differs(exact, "11:05:37"))
+        self.assertTrue(self._differs(TIME, "10:00:59"))  # whole minutes must match
+
+    def test_left_out_time_is_still_a_difference(self) -> None:
+        both = ask("x", "time", "When?", "11:11", "11:12")
+        self.assertTrue(self._differs(both, "11:11:04", "11:13:03"))
+
     def test_no_answer_is_a_difference(self) -> None:
         self.assertTrue(self._differs(ADDRESS))
 
@@ -124,8 +135,23 @@ class Comparing(unittest.TestCase):
         answers = [{"id": f"q{i}", "values": v} for i, v in enumerate(good, 1)]
         bc._write(folder / "TH26-01-Complete" / "answers.json", {"answers": answers})
         self.assertEqual(bc.cmd_compare(batch, folder), 0)
-        [only] = bc.blind_issues(out, "TH26-01-Complete", doc)
+        [only] = bc.blind_issues(out, "TH26-01-Complete", doc, 1)
         self.assertIn("found 10.0.0.9", only)
+
+    def test_each_report_is_checked_once_per_run(self) -> None:
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(setattr, bc, "OUT", bc.OUT)
+        bc.OUT = out
+        batch = [{"id": "TH26-01-Complete"}, {"id": "TH26-02-Complete"}, {"id": "TH26-03-Complete"}]
+        for number, saved in ((1, 200), (2, 50)):  # this run, an older run, never
+            path = bc._result_path(out, f"TH26-0{number}-Complete")
+            bc._write(path, {})
+            os.utime(path, (saved, saved))
+        todo = out / "blind.json"
+        self.assertEqual(bc.cmd_pending(batch, 100, todo), 0)
+        self.assertEqual([i["id"] for i in json.loads(todo.read_text())["batch"]],
+                         ["TH26-02-Complete", "TH26-03-Complete"])
+        self.assertEqual(bc.cmd_pending(batch[:1], 100, todo), 3)
 
 
 if __name__ == "__main__":

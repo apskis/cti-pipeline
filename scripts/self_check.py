@@ -116,7 +116,7 @@ def record_item(item: dict[str, str], round_no: int, max_rounds: int) -> dict[st
     gates = gate_results(review, lint)
     issues = open_issues(review, lint)
     is_hunt = item.get("kind") == "hunt_report" and doc.exists()
-    if is_hunt and (blind := blind_issues(OUT, ident, doc)):
+    if is_hunt and (blind := blind_issues(OUT, ident, doc, round_no)):
         issues += blind
         gates["sources"] = "flag"
     # A gate the reviewer flagged fails the document even if its overall verdict says pass.

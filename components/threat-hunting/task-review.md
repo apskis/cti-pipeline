@@ -44,7 +44,8 @@ If the report is about demonstration data, judge it only against what your searc
 ## What to check
 
 1. **The logs say what the report says** (`sources`).
-   - Another session has already checked the hosts, users, counts, times, order and addresses one by one, without seeing the report. Code sends its differences to the fixer, so you do not repeat that list. You check what single facts do not show: whether the searches support the conclusions, and what the report did not look for.
+   - Another session has already checked the hosts, users, counts, times, order and addresses one by one, without seeing the report. Code sends its differences to the fixer, so you do not repeat that list. That check runs once, before the first review. You check what single facts do not show: whether the searches support the conclusions, and what the report did not look for.
+   - **If `state/blind/<id>.json` is older than the report, a fix session has changed the report since that check, and nobody has checked the changes.** For each row under `mismatches`, run your own search and compare it with what the report says now. A row can be a wrong answer or a wider question than the sentence, and `state/_work/fixes/<id>.md` may say so: confirm that too. Then find what else changed: a `quote` under `sheet.questions` that is no longer in the report was rewritten. Check every host, time, count and address in the new wording against the rows of the act itself.
    - Rerun the search behind each verdict, finding and gap. Compare the rows with the sentence, not with the report's own description of the result.
    - Then **write your own search for the same fact**, built another way. Rerunning a search with a hole in it finds the same hole. Start from the outcome with no filter on who or what caused it, and group by host.
    - Check lists for what is missing, not only for what is wrong. "On hosts A and B" is false if C did it too.

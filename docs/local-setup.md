@@ -166,13 +166,13 @@ What the settings do:
 
 After the hunt the report is checked, in up to three rounds:
 
-1. **Blind check.** One session turns the report into questions with the answers left out. A
+1. **Blind check, in the first round only.** One session turns the report into questions with the answers left out. A
    second session answers them from Splunk without being shown the report. Code compares the
    two, and also lists any address, clock time or host in the report that no question covered.
 2. **Review.** The Reviewer reads the report and checks whether the searches support its
    conclusions, and whether a lead was left open.
-3. **Fix.** A fix session settles every difference in Splunk and rebuilds the report. The next
-   round starts again with fresh questions.
+3. **Fix.** A fix session settles every difference in Splunk and rebuilds the report. In the
+   next round the Reviewer alone confirms the differences and checks what the fix changed.
 
 `out/threat-hunting/state/guardrails/` says whether the report was cleared or needs a person,
 and `out/threat-hunting/state/blind/` holds every question and answer. Read the first before
@@ -180,12 +180,12 @@ you use a report: a report file exists as soon as the hunt ends, cleared or not.
 the checks found nothing more to fix, not that every line is right, so check the facts you plan
 to act on. `REVIEW=0` turns the checks off.
 
-Expect the checks to cost far more than the hunt. In the trial, three rounds on one finished
-report took about 3 hours 25 minutes and $67 at API prices, against $7 for the hunt. They
-corrected three known errors that earlier checks had missed, but the report still ended as
-needing a person. One open issue was a real error. The other three were not: two answers came
-from a different log or left out a step, and one question was wider than the sentence it
-tested. A second real error was missed by every check.
+Expect the checks to cost more than the hunt. In a trial that ran the blind check in all three
+rounds, one finished report took about 3 hours 25 minutes and $67 at API prices, against $7 for
+the hunt. Round 1 corrected three known errors that earlier checks had missed. Round 3 raised
+three false alarms and one real error, and another real error was missed by every check. The
+blind check now runs once and its false alarms have been cut, but that version has not had a
+full trial yet.
 
 To check a report you already have, without hunting again:
 

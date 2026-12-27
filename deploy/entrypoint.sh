@@ -214,7 +214,8 @@ fi
 # reviews older unreviewed documents too (REVIEW_BATCH at a time), e.g. with SKIP_SCAN=1.
 # FIX_MODEL defaults to the reviewer's model, because fixing reasoning is judgement.
 #
-# A component with task-questions.md also gets a blind check each round, before the review.
+# In a component with task-questions.md each report also gets a blind check, once per run,
+# before its first review. Later rounds are the reviewer's alone.
 # A reviewer who can see a report tends to agree with it, so one session turns the report
 # into questions, a second answers them from the logs without the report, and
 # blind_check.py compares the two. self_check.py sends the differences to the fix pass.
@@ -223,13 +224,16 @@ FIX_TASK="$PROMPTS/task-fix.md"
 blind_check() {
   # A folder outside the output, and OUTPUT_DIR unset for the answers, so that the session
   # answering the questions is never told where the report is.
-  local round="$1" folder=/app/blind
+  local round="$1" list="$OUTPUT_DIR/state/_work/blind.json" folder=/app/blind rc
+  python3 scripts/blind_check.py pending --list "$REVIEW_LIST" --since "$RUN_STARTED" --out "$list" && rc=0 || rc=$?
+  [ "$rc" -eq 3 ] && return 0   # every report in this batch had its check
+  [ "$rc" -eq 0 ] || return 1
   rm -rf "$folder" "$OUTPUT_DIR/state/_work/questions" && mkdir -p "$folder" || return 1
   echo "[entrypoint] self check round $round: blind check"
   run_claude "question-$round" \
-    "Read ${PROMPTS}/task-questions.md and write the questions for every document listed in ${REVIEW_LIST}. The output folder is ${OUTPUT_DIR}. Report one line per document." \
+    "Read ${PROMPTS}/task-questions.md and write the questions for every document listed in ${list}. The output folder is ${OUTPUT_DIR}. Report one line per document." \
     ${REVIEW_MODEL:+--model "$REVIEW_MODEL"} --disallowedTools Edit Write mcp__splunk-mcp-server || return 1
-  python3 scripts/blind_check.py prepare --list "$REVIEW_LIST" --dir "$folder" || return 1
+  python3 scripts/blind_check.py prepare --list "$list" --dir "$folder" || return 1
   cp "$PROMPTS/task-answers.md" "$folder/task.md" || return 1
   (
     unset OUTPUT_DIR
@@ -237,7 +241,7 @@ blind_check() {
       "Read ${folder}/task.md and answer the questions in every questions.json under ${folder}. Report one line per file." \
       ${REVIEW_MODEL:+--model "$REVIEW_MODEL"} --disallowedTools Edit Write WebSearch WebFetch
   ) || return 1
-  python3 scripts/blind_check.py compare --list "$REVIEW_LIST" --dir "$folder"
+  python3 scripts/blind_check.py compare --list "$list" --dir "$folder"
 }
 
 if [ -f "$REVIEW_TASK" ] && [ "${REVIEW:-1}" != "0" ]; then

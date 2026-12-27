@@ -1,6 +1,7 @@
 """The self check loop: lint, record each round, send failures back, and stop honestly."""
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -106,6 +107,17 @@ class SelfCheckTest(unittest.TestCase):
 
     def test_hunt_report_without_a_blind_check_is_not_cleared(self) -> None:
         self.assertIn("did not finish", self._hunt_record(None)["open_issues"][0])
+
+    def test_rebuilt_report_is_judged_by_the_reviewer_after_round_one(self) -> None:
+        row = {"quote": "X", "question": "Where?", "report": ["A"], "logs": ["B"]}
+        self.assertEqual(self._hunt_record({"mismatches": [row]})["status"], "fixing")
+        blind = self.out / "state" / "blind" / "TH26-01-Complete.json"
+        os.utime(blind, (1, 1))  # the fix pass rebuilt the report after the check
+        item = {"id": "TH26-01-Complete", "kind": "hunt_report", "path": "h.md"}
+        self.assertEqual(sc.record_item(item, 2, 3)["status"], "self-corrected")
+        self.assertIn("did not finish", sc.record_item(item, 1, 3)["open_issues"][0])
+        blind.unlink()
+        self.assertIn("did not finish", sc.record_item(item, 2, 3)["open_issues"][0])
 
     def test_finalize_routes_an_unfixed_document_with_the_fixers_reason(self) -> None:
         self._round(BAD, "pass", 1)
