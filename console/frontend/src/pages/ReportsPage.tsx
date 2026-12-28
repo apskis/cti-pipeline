@@ -17,9 +17,9 @@ import { reportHref } from "../lib/route";
 const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "Any status" },
   { value: "needs-human", label: "Needs you (AI could not clear it)" },
-  { value: "ok", label: "OK" },
-  { value: "broken", label: "Broken" },
-  { value: "unchecked", label: "Not checked" },
+  { value: "ok", label: "File intact" },
+  { value: "broken", label: "File broken" },
+  { value: "unchecked", label: "File not checked" },
   { value: "flagged", label: "Flagged by the Reviewer" },
 ];
 
@@ -49,6 +49,11 @@ const ReportsPage = ({ selected }: { selected: string | null }) => {
   const shown = useMemo(
     () => filterDeliverables(items ?? [], kind, status, query),
     [items, kind, status, query],
+  );
+  // The kind chip starts on bulletins, so "no match" there can hide a hunt that needs you.
+  const elsewhere = useMemo(
+    () => filterDeliverables(items ?? [], "all", status, query).length - shown.length,
+    [items, status, query, shown],
   );
 
   if (!items) {
@@ -117,6 +122,15 @@ const ReportsPage = ({ selected }: { selected: string | null }) => {
           <p className="font-mono text-xs text-faint" aria-live="polite">
             {shown.length} of {items.length} reports
           </p>
+          {elsewhere > 0 && (status !== "all" || query.trim() !== "") && (
+            <button
+              type="button"
+              onClick={() => setKind("all")}
+              className="self-start text-xs text-accent underline underline-offset-2 hover:text-ink"
+            >
+              {elsewhere} more {elsewhere === 1 ? "match" : "matches"} in other kinds. Show all.
+            </button>
+          )}
         </div>
         <ul className="max-h-[70vh] overflow-y-auto">
           {shown.map((d) => (

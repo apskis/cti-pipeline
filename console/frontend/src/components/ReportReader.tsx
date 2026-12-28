@@ -79,7 +79,8 @@ const SummaryStrip = ({ doc }: { doc: DeliverableDocument }) => {
         <Tile label={`The ${REVIEWER}`} target="reviewer-notes" action="Show notes">
           {review ? (
             <>
-              <StatusPill status={review.verdict === "flag" ? "warn" : "ok"} label={review.verdict === "flag" ? "Flagged" : "Verified"} />
+              <StatusPill status={review.verdict === "flag" ? "warn" : "ok"} label={review.verdict === "flag" ? "Flagged" : "No problems found"} />
+              {review.stale && <StatusPill status="unknown" label="Out of date" />}
               {review.checked_at && <span className="font-mono text-xs text-muted">{formatDay(review.checked_at.slice(0, 10))}</span>}
             </>
           ) : (

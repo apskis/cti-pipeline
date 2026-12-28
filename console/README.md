@@ -74,16 +74,19 @@ page says how to start it and offers a retry. With no output at all it says how 
 some, and every list says so when it is empty.
 
 The overview's **AI self check** section shows how many documents the AI cleared with no
-human (verified first time, or fixed itself after failing a check) and lists the few that
-need you, each with its reason on one line. This is the part of the page to read first:
+human (passed first time, or fixed and then passed) and lists the few that need you, each
+with its reason on one line. It also says how many older documents the check never read, and
+that a pass is the AI's own view. A pass that skipped a check, or that is older than the
+document, shows as **Check incomplete** and never as a pass. This is the part of the page to read first:
 the pipeline checks and corrects its own work, and a person only decides what it could
 not clear.
 
 The Reports page lists every deliverable, filtered by kind, status (including **Needs
-you**) and a search on ID or title. Each row carries its self check state: Verified,
-Fixed itself, Checking or Needs you. The reader opens with the self check panel: one
+you**) and a search on ID or title. Each row carries its self check state: Passed AI check,
+Fixed, then passed, Check incomplete, Checking or Needs you. When a filter matches nothing in
+the chosen kind but does in another, the page says so. The reader opens with the self check panel: one
 headline, the six guardrails with a tick or a cross, and the reasons only when the AI
-could not clear the document. The Reviewer's own notes sit one click below it.
+could not clear the document. A document that was fixed lists what was wrong. The Reviewer's own notes sit one click below it.
 Picking one opens it in the reader, rendered from its `.docx`, with a button to
 download the original. A report has its own link, such as `#/reports/CTI26-137`, for a
 demo script or a bookmark.
@@ -326,7 +329,9 @@ heading in the HTML, because the pipeline writes its headings that way.
   between the run's start and five minutes after its end. A later rebuild saves files
   again, so an older run can show fewer than it once wrote; the page says so.
 - **CVEs:** the newest `CVE_Register_*.xlsx`, sheet `CVE Register`, read only. "Exploited"
-  is read from the register's free text exploitation status. A bulletin or hunt cell is
+  is read from the register's free text exploitation status: Exploited (a KEV listing is
+  enough), Suspected, None reported or Not stated. The text itself shows under the pill. A
+  CVE with no score leads its day, because not scored is not low. A bulletin or hunt cell is
   linked only when it holds a real ID, because a few older rows are shifted a column.
 - **AI self check:** every `out/*/state/guardrails/<ID>.json`, written by
   `scripts/self_check.py` after each review round: the state, each guardrail's result,

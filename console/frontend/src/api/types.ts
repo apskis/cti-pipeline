@@ -63,7 +63,8 @@ export interface Review {
   stale: boolean;
 }
 
-export type GuardrailStatus = "verified" | "self-corrected" | "fixing" | "needs-human";
+/** "incomplete": it passed, but a check was skipped or the document changed afterwards. */
+export type GuardrailStatus = "verified" | "self-corrected" | "fixing" | "needs-human" | "incomplete";
 export type GateResult = "pass" | "flag" | "unchecked";
 export type GuardrailCounts = Record<GuardrailStatus, number>;
 
@@ -75,6 +76,8 @@ export interface Guardrail {
   /** Rounds that failed before the last one: how many times the AI caught itself. */
   corrections: number;
   open_issues: string[];
+  /** What the failed rounds found before it passed. Empty on records from before this was kept. */
+  fixed_issues: string[];
   lint_warnings: number;
   updated_at: string;
   stale: boolean;
@@ -113,6 +116,8 @@ export interface RunDetail extends Run {
   report: RunReport | null;
 }
 
+export type ExploitationLevel = "confirmed" | "suspected" | "none" | "unknown";
+
 export interface Cve {
   id: string;
   vendor: string;
@@ -123,6 +128,8 @@ export interface Cve {
   kev_added: string | null;
   kev_due: string | null;
   exploitation: string;
+  /** "none": a source reports none. "unknown": the register does not say. */
+  exploitation_level: ExploitationLevel;
   exploited: boolean;
   relevance: string;
   hunt_id: string | null;
