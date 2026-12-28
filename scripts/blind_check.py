@@ -6,13 +6,14 @@ trials cleared a report whose errors the reviewer's own searches contradicted. S
 session turns the report into questions, a second answers them from Splunk without knowing
 what the report says, and this script compares the two.
 
-    pending --list L --since T --out P    list the reports this run has not checked yet
-    questions <questions.json> <report>   the question writer checks its own list
+    pending --list L --since T --out P    list what this run has not checked yet
+    questions --list P <id>               the question writer checks its own list
     prepare --list L --dir D              strip the report's answers, write D/<id>/questions.json
     compare --list L --dir D              read D/<id>/answers.json, write state/blind/<id>.json
 
-Each report is checked once per run, before its first review. Later rounds are the
-reviewer's: a second blind check cost as much as the first and mostly raised false alarms.
+The whole report is checked once per run, before its first review. After a fix, only the
+sentences it changed are checked: a second full check cost as much as the first and mostly
+raised false alarms, but with none at all a fix wrote a false claim that two reviews missed.
 
 It cannot tell whether an answer is right, only that it differs from the report. The fix
 session settles which of the two is wrong.
@@ -144,10 +145,37 @@ def _question_problem(q: dict[str, Any], document: str, hosts: set[str]) -> str 
     return None
 
 
-def question_problems(sheet: dict[str, Any], blocks: list[str]) -> list[str]:
-    """What the question list gets wrong or leaves out; empty when it is complete."""
+def _prose(blocks: list[str]) -> list[list[str]]:
+    """The sentences of each block that can hold a claim. A search is not a claim."""
+    return [[s.strip() for s in SENTENCE.split(b) if s.strip()] for b in blocks
+            if "index=" not in b and not RUN_STAMP.fullmatch(b)]
+
+
+def _with_previous(blocks: list[str]) -> list[tuple[str, str]]:
+    return [(before, s) for block in _prose(blocks) for before, s in zip(["", *block], block)]
+
+
+def changed_sentences(checked: list[str], blocks: list[str]) -> list[str]:
+    """Sentences not in the text that was checked. New citation marks are not a change."""
+    pairs = {(_plain(before), _plain(s)) for before, s in _with_previous(checked)}
+    known = {s for _, s in pairs}
+
+    def is_new(before: str, sentence: str) -> bool:
+        # "It then ran" claims something else once the sentence before it has changed.
+        moved = SEQUENCE.search(sentence) and (_plain(before), _plain(sentence)) not in pairs
+        return bool(_plain(sentence)) and (_plain(sentence) not in known or bool(moved))
+
+    return list(dict.fromkeys(s for before, s in _with_previous(blocks) if is_new(before, s)))
+
+
+def question_problems(sheet: dict[str, Any], blocks: list[str],
+                      changed: list[str] | None = None) -> list[str]:
+    """What the question list gets wrong or leaves out; empty when it is complete.
+
+    With `changed`, the list has to cover those sentences and nothing else.
+    """
     questions = _dicts(sheet.get("questions"))
-    if not questions:
+    if not questions and changed is None:
         return ["No questions were written for this report."]
     window = sheet.get("window") or {}
     if not all(isinstance(window.get(k), int) for k in ("earliest", "latest")):
@@ -158,16 +186,22 @@ def question_problems(sheet: dict[str, Any], blocks: list[str]) -> list[str]:
 
     skipped = [str(s.get("quote", "")) for s in _dicts(sheet.get("skipped"))
                if str(s.get("reason", "")).strip()]
-    # A search is not a claim.
-    prose = [b for b in blocks if "index=" not in b and not RUN_STAMP.fullmatch(b)]
+    sentences = changed if changed is not None else list(
+        dict.fromkeys(s for block in _prose(blocks) for s in block))
+    if changed is not None:
+        quotes = [str(q.get("quote", "")) for q in questions]
+        problems += [f"The fix did not change this, so do not ask about it: {quote[:100]}"
+                     for quote in quotes
+                     if not any(_overlaps(s, quote, ORDER_OVERLAP) for s in changed)]
+        problems += [f"Neither asked about nor set aside: {s[:160]}" for s in changed
+                     if not any(_overlaps(s, quote) for quote in [*quotes, *skipped])]
     for kind, pattern in (("addresses", ADDRESS), ("time", CLOCK)):
         asked = {m for q in questions if q.get("kind") == kind
                  for v in _strings(q.get("report")) for m in pattern.findall(v)}
         asked |= {m for s in skipped for m in pattern.findall(s)} | {MIDNIGHT}
-        if missing := sorted(set(pattern.findall("\n".join(prose))) - asked):
+        if missing := sorted(set(pattern.findall("\n".join(sentences))) - asked):
             problems.append(f"In the report but in no {kind} question: {', '.join(missing)}")
 
-    sentences = dict.fromkeys(s.strip() for b in prose for s in SENTENCE.split(b))
     for sentence in sentences:
         if any(_overlaps(sentence, s) for s in skipped):
             continue
@@ -230,6 +264,8 @@ def blind_issues(out: Path, ident: str, doc: Path, round_no: int) -> list[str]:
     if result is None or (rebuilt and round_no == 1):
         return ["The blind check of the facts did not finish for this report."]
     if rebuilt:  # the fix pass settled the differences and the reviewer confirms them
+        if changed_sentences(_strings(result.get("text")), analytic_lint.read_blocks(doc)):
+            return ["The blind check of what the fix changed did not finish for this report."]
         return []
     return _strings(result.get("question_problems")) + [
         issue(r) for r in _dicts(result.get("mismatches"))]
@@ -256,31 +292,53 @@ def _sheet_path(ident: str) -> Path:
     return OUT / "state" / "_work" / "questions" / f"{ident}.json"
 
 
-def cmd_pending(batch: list[dict[str, str]], since: float, out: Path) -> int:
-    def checked(ident: str) -> bool:
-        path = _result_path(OUT, ident)
-        return path.exists() and path.stat().st_mtime >= since
+def _due(item: dict[str, Any], since: float) -> dict[str, Any] | None:
+    """The item to check: whole, or with the sentences `changed` since this run's check."""
+    path = _result_path(OUT, item["id"])
+    result = _read(path)
+    if result is None or path.stat().st_mtime < since or not _strings(result.get("text")):
+        return item
+    changed = changed_sentences(_strings(result["text"]),
+                                analytic_lint.read_blocks(OUT / item["path"]))
+    return {**item, "changed": changed} if changed else None
 
-    todo = [item for item in batch if not checked(item["id"])]
+
+def cmd_pending(batch: list[dict[str, Any]], since: float, out: Path) -> int:
+    todo = [due for item in batch if (due := _due(item, since))]
     if not todo:
         return 3
     _write(out, {"batch": todo})
     return 0
 
 
-def cmd_prepare(batch: list[dict[str, str]], folder: Path) -> int:
+def cmd_prepare(batch: list[dict[str, Any]], folder: Path) -> int:
+    """Exit 0 when there is something to answer, 3 when the changes state no fact."""
+    asked = 0
     for item in batch:
         sheet = _read(_sheet_path(item["id"]))
-        if sheet is None or not _dicts(sheet.get("questions")):
+        questions = _dicts((sheet or {}).get("questions"))
+        if sheet is None or not (questions or "changed" in item):
             print(f"[blind] {item['id']}: no question list")
             return 1
+        asked += len(questions)
         _write(folder / item["id"] / "questions.json", blind_sheet(sheet))
-        print(f"[blind] {item['id']}: {len(sheet['questions'])} questions, "
+        if not questions:
+            _write(folder / item["id"] / "answers.json", {"answers": []})
+        print(f"[blind] {item['id']}: {len(questions)} questions, "
               f"{len(_dicts(sheet.get('skipped')))} sentences set aside")
-    return 0
+    return 0 if asked else 3
 
 
-def cmd_compare(batch: list[dict[str, str]], folder: Path) -> int:
+def _earlier(item: dict[str, Any]) -> list[dict[str, Any]]:
+    """This run's checks before this one, so the reviewer can still confirm them."""
+    before = _read(_result_path(OUT, item["id"])) if "changed" in item else None
+    if before is None:
+        return []
+    return [*_dicts(before.get("earlier")),
+            {k: v for k, v in before.items() if k not in ("id", "earlier", "text")}]
+
+
+def cmd_compare(batch: list[dict[str, Any]], folder: Path) -> int:
     for item in batch:
         answers = _read(folder / item["id"] / "answers.json")
         if answers is None:
@@ -288,22 +346,27 @@ def cmd_compare(batch: list[dict[str, str]], folder: Path) -> int:
             return 1
         sheet = _read(_sheet_path(item["id"])) or {}
         rows = mismatches(sheet, answers)
-        gaps = question_problems(sheet, analytic_lint.read_blocks(OUT / item["path"]))
+        blocks = analytic_lint.read_blocks(OUT / item["path"])
+        gaps = question_problems(sheet, blocks, item.get("changed"))
         _write(_result_path(OUT, item["id"]), {
             "id": item["id"], "question_problems": gaps, "mismatches": rows,
-            "sheet": sheet, "answers": answers.get("answers")})
+            "sheet": sheet, "answers": answers.get("answers"),
+            "earlier": _earlier(item), "text": blocks})
         print(f"[blind] {item['id']}: {len(rows)} answers differ from the report, "
               f"{len(gaps)} gaps in the questions")
     return 0
 
 
-def cmd_questions(sheet_path: Path, report: Path) -> int:
-    sheet = _read(sheet_path)
-    if sheet is None:
-        print(f"cannot read {sheet_path}")
+def cmd_questions(batch: list[dict[str, Any]], ident: str) -> int:
+    item = next((i for i in batch if i.get("id") == ident), None)
+    sheet = _read(_sheet_path(ident))
+    if item is None or sheet is None:
+        print(f"{ident} is not in the list" if item is None else f"cannot read {_sheet_path(ident)}")
         return 2
-    problems = question_problems(sheet, analytic_lint.read_blocks(report))
-    print("\n".join(problems) or f"{len(sheet['questions'])} questions, nothing left out")
+    blocks = analytic_lint.read_blocks(OUT / item["path"])
+    problems = question_problems(sheet, blocks, item.get("changed"))
+    print("\n".join(problems)
+          or f"{len(_dicts(sheet.get('questions')))} questions, nothing left out")
     print("\n".join(order_readback(sheet)))
     return 1 if problems else 0
 
@@ -312,8 +375,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     own = sub.add_parser("questions")
-    own.add_argument("sheet", type=Path)
-    own.add_argument("report", type=Path)
+    own.add_argument("--list", type=Path, required=True)
+    own.add_argument("id")
     due = sub.add_parser("pending")
     due.add_argument("--list", type=Path, required=True)
     due.add_argument("--since", type=float, required=True, help="start of the run, epoch seconds")
@@ -323,9 +386,9 @@ def main() -> int:
         step.add_argument("--list", type=Path, required=True)
         step.add_argument("--dir", type=Path, required=True)
     args = ap.parse_args()
-    if args.cmd == "questions":
-        return cmd_questions(args.sheet, args.report)
     batch = _dicts((_read(args.list) or {}).get("batch"))
+    if args.cmd == "questions":
+        return cmd_questions(batch, args.id)
     if args.cmd == "pending":
         return cmd_pending(batch, args.since, args.out)
     return (cmd_prepare if args.cmd == "prepare" else cmd_compare)(batch, args.dir)

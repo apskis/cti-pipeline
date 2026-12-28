@@ -8,7 +8,11 @@ A reviewer who can see the report tends to agree with it. That is why the other 
 
 ## Input
 
-`state/_work/blind.json` under the output folder (`$OUTPUT_DIR`) lists this batch: for each item an `id` and the `path` of the report, relative to the output folder. Read all of it, body, tables and appendix:
+`state/_work/blind.json` under the output folder (`$OUTPUT_DIR`) lists this batch: for each item an `id` and the `path` of the report, relative to the output folder.
+
+**An item with `changed` was checked before, and a fix session has rewritten those sentences since.** Ask only about them. Every one needs a question for each fact in it, or a place in `skipped` with the reason. Read the rest of the report only to understand them. Judge nothing by who wrote it: a fix can be wrong too.
+
+Read all of the report, body, tables and appendix:
 
 ```
 python3 - <<'PY'
@@ -46,6 +50,8 @@ Rules:
 - **Ask for the whole set.** "On which hosts did P run?", never "Did P run on A?".
 - **Every sequence gets an `order` question.** Text that tells events one after another claims that order, with or without the word "then". The quote may run over two sentences. Labels must say exactly which event is meant and must not hint at the order. List them in `report` with the event the report puts **first** at the top, even when you know or suspect the logs differ. Never shuffle them: code sorts the labels before the other session sees them.
 - **A `time` question is about one act.** Four acts at four times are four questions, each quoting only its own words, so that a step cannot be left out of the answer.
+- **Keep what the report calls the event.** If it says an attack, an injection or a download was seen at a time, ask when that attack, injection or download was seen, and what in the event has to show it. Do not ask about requests or connections in general: ordinary ones to the same page would then confirm an attack that did not happen.
+- **"Again", "already", "re ran" and "the same" are claims too.** Ask when each of the acts first happened, as an `order` or a `time` question.
 - **What did not happen gets a `yesno` question exactly as wide as the sentence.** Keep every limit the sentence states: "no download with curl or wget was run by a shell" asks about curl and wget, not about every download. Add no limit it does not state: if it says "no download was run by a shell", do not name a tool or a host.
 - An address needs a question about the act it belongs to, so that it cannot be answered from other traffic.
 - A question must stand alone. Do not mention the report, a finding, or that anything might be wrong.
@@ -73,6 +79,8 @@ Write `state/_work/questions/<id>.json` under the output folder WITH `python3`:
 
 The window is the report's own, as epoch numbers.
 
-Then run `python3 scripts/blind_check.py questions <question file> <report>`. It lists quotes that are not in the report, questions that give away the answer, and addresses, times, hosts and sequences you left out. It also reads back every order you recorded, as "the report says A, then B": compare each line with its quote, and correct the list if the report says the opposite. Exit 1 means you are not done. Add the missing question; use `skipped` only when its reason is true.
+If nothing in `changed` states a fact, `questions` is an empty list and every sentence is in `skipped`.
+
+Then run `python3 scripts/blind_check.py questions --list <output folder>/state/_work/blind.json <id>`. It lists quotes that are not in the report, questions that give away the answer, and addresses, times, hosts and sequences you left out. It also reads back every order you recorded, as "the report says A, then B": compare each line with its quote, and correct the list if the report says the opposite. Exit 1 means you are not done. Add the missing question; use `skipped` only when its reason is true.
 
 Finish with one line per item: ID, the number of questions and the number skipped.

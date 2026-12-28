@@ -17,6 +17,7 @@ Answer a list of questions about a set of logs. Someone else needs the facts and
 - **Start from the behaviour, with no filter on who did it.** Group by host, program or address and read every row, so that nobody is left out.
 - If the rows returned equal your cap, the list was cut. Raise the cap or group more tightly.
 - A zero needs a control: show that the source and the field hold data in the window.
+- **Read what the event holds, not only where it went.** A request to a page is an attack only if its own content shows one. Give the time of the events that show it, not of every visit.
 - Decode encoded values as a whole. If your output is cut short, pull it in pieces.
 - **Take an address from the act itself**: the rows of the same process or connection, at the same time. A machine can change address within a day, and ordinary visitors reach the same server. If the act and the address are in two sources, match them on time.
 - Times are UTC, as the logs give them.

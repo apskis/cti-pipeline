@@ -110,11 +110,14 @@ class SelfCheckTest(unittest.TestCase):
 
     def test_rebuilt_report_is_judged_by_the_reviewer_after_round_one(self) -> None:
         row = {"quote": "X", "question": "Where?", "report": ["A"], "logs": ["B"]}
-        self.assertEqual(self._hunt_record({"mismatches": [row]})["status"], "fixing")
+        checked = {"mismatches": [row], "text": [CLEAN]}
+        self.assertEqual(self._hunt_record(checked)["status"], "fixing")
         blind = self.out / "state" / "blind" / "TH26-01-Complete.json"
         os.utime(blind, (1, 1))  # the fix pass rebuilt the report after the check
         item = {"id": "TH26-01-Complete", "kind": "hunt_report", "path": "h.md"}
         self.assertEqual(sc.record_item(item, 2, 3)["status"], "self-corrected")
+        (self.out / "h.md").write_text(f"{CLEAN}\n\nTool X ran at 09:45.", encoding="utf-8")
+        self.assertIn("what the fix changed", sc.record_item(item, 2, 3)["open_issues"][0])
         self.assertIn("did not finish", sc.record_item(item, 1, 3)["open_issues"][0])
         blind.unlink()
         self.assertIn("did not finish", sc.record_item(item, 2, 3)["open_issues"][0])

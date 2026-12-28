@@ -151,20 +151,90 @@ class Comparing(unittest.TestCase):
         [only] = bc.blind_issues(out, "TH26-01-Complete", doc, 1)
         self.assertIn("found 10.0.0.9", only)
 
-    def test_each_report_is_checked_once_per_run(self) -> None:
+    def test_whole_report_is_checked_once_per_run(self) -> None:
         out = Path(tempfile.mkdtemp())
         self.addCleanup(setattr, bc, "OUT", bc.OUT)
         bc.OUT = out
-        batch = [{"id": "TH26-01-Complete"}, {"id": "TH26-02-Complete"}, {"id": "TH26-03-Complete"}]
+        (out / "h.md").write_text("\n\n".join(REPORT), encoding="utf-8")
+        batch = [{"id": f"TH26-0{n}-Complete", "path": "h.md"} for n in (1, 2, 3)]
         for number, saved in ((1, 200), (2, 50)):  # this run, an older run, never
             path = bc._result_path(out, f"TH26-0{number}-Complete")
-            bc._write(path, {})
+            bc._write(path, {"text": REPORT})
             os.utime(path, (saved, saved))
         todo = out / "blind.json"
         self.assertEqual(bc.cmd_pending(batch, 100, todo), 0)
         self.assertEqual([i["id"] for i in json.loads(todo.read_text())["batch"]],
                          ["TH26-02-Complete", "TH26-03-Complete"])
         self.assertEqual(bc.cmd_pending(batch[:1], 100, todo), 3)
+
+
+FIXED = [*REPORT[:2], "The source was 10.0.0.9.E4 Injection is seen from 09:45.", *REPORT[3:]]
+NEW = ["The source was 10.0.0.9.", "Injection is seen from 09:45."]
+NEW_ADDRESS = ask("The source was 10.0.0.9", "addresses", "Where did it connect from?", "10.0.0.9")
+NEW_TIME = ask("Injection is seen from 09:45", "time", "When is injection seen?", "09:45")
+
+
+class AfterAFix(unittest.TestCase):
+    """A fix once wrote an attack at 09:45 that was only page views, and two reviews missed it."""
+
+    def test_only_changed_sentences_are_listed(self) -> None:
+        self.assertEqual(bc.changed_sentences(REPORT, FIXED), NEW)
+        self.assertEqual(bc.changed_sentences(REPORT, REPORT), [])
+        recited = [REPORT[0].replace("E7", "E8"), *REPORT[1:]]
+        self.assertEqual(bc.changed_sentences(REPORT, recited), [])
+        searched = [*REPORT, "index=x tool=y earliest=1"]
+        self.assertEqual(bc.changed_sentences(REPORT, searched), [])
+
+    def test_sequence_with_a_new_sentence_before_it_has_changed_too(self) -> None:
+        fixed = ["A login came first. Stagers then ran at 10:01 on HOST-A and HOST-B."]
+        self.assertEqual(len(bc.changed_sentences(REPORT, fixed)), 2)
+
+    def test_every_changed_sentence_needs_a_question_or_a_reason(self) -> None:
+        def problems(questions: list[dict[str, Any]], **extra: Any) -> list[str]:
+            return bc.question_problems(sheet(questions, **extra), FIXED, NEW)
+
+        self.assertEqual(problems([NEW_ADDRESS, NEW_TIME]), [])
+        self.assertIn("Neither asked", problems([NEW_ADDRESS])[0])
+        self.assertIn("did not change", problems([NEW_ADDRESS, NEW_TIME, PARENT_P])[0])
+        aside = [{"quote": s, "reason": "no fact"} for s in NEW]
+        self.assertEqual(problems([], skipped=aside), [])
+        self.assertTrue(problems([]))
+
+    def test_whole_path_after_a_fix(self) -> None:
+        out, folder = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        self.addCleanup(setattr, bc, "OUT", bc.OUT)
+        bc.OUT = out
+        ident, doc, todo = "TH26-01-Complete", out / "h.md", out / "blind.json"
+        doc.write_text("\n\n".join(FIXED), encoding="utf-8")
+        first = {"id": ident, "mismatches": [{"quote": "first"}], "text": REPORT}
+        bc._write(bc._result_path(out, ident), first)
+        self.assertEqual(bc.cmd_pending([{"id": ident, "path": "h.md"}], 0, todo), 0)
+        batch = json.loads(todo.read_text())["batch"]
+        self.assertEqual(batch[0]["changed"], NEW)
+
+        bc._write(bc._sheet_path(ident), sheet([NEW_ADDRESS, NEW_TIME]))
+        self.assertEqual(bc.cmd_questions(batch, ident), 0)
+        self.assertEqual(bc.cmd_prepare(batch, folder), 0)
+        bc._write(folder / ident / "answers.json", {"answers": [
+            {"id": "q1", "values": ["10.0.0.9"]}, {"id": "q2", "values": ["11:05:43"]}]})
+        self.assertEqual(bc.cmd_compare(batch, folder), 0)
+        [only] = bc.blind_issues(out, ident, doc, 2)
+        self.assertIn("found 11:05:43", only)
+        saved = json.loads(bc._result_path(out, ident).read_text())
+        self.assertEqual(saved["earlier"], [{"mismatches": [{"quote": "first"}]}])
+        self.assertEqual(bc.cmd_pending(batch, 0, todo), 3)  # checked, so not due again
+
+    def test_changes_without_a_fact_need_no_answers(self) -> None:
+        out, folder = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        self.addCleanup(setattr, bc, "OUT", bc.OUT)
+        bc.OUT = out
+        (out / "h.md").write_text("\n\n".join([*REPORT, "Patch the server."]), encoding="utf-8")
+        batch = [{"id": "TH26-01-Complete", "path": "h.md", "changed": ["Patch the server."]}]
+        aside = [{"quote": "Patch the server.", "reason": "a recommendation"}]
+        bc._write(bc._sheet_path("TH26-01-Complete"), sheet([], skipped=aside))
+        self.assertEqual(bc.cmd_prepare(batch, folder), 3)
+        self.assertEqual(bc.cmd_compare(batch, folder), 0)
+        self.assertEqual(bc.blind_issues(out, "TH26-01-Complete", out / "h.md", 2), [])
 
 
 if __name__ == "__main__":

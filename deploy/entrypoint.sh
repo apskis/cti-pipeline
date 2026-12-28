@@ -221,8 +221,9 @@ fi
 # reviews older unreviewed documents too (REVIEW_BATCH at a time), e.g. with SKIP_SCAN=1.
 # FIX_MODEL defaults to the reviewer's model, because fixing reasoning is judgement.
 #
-# In a component with task-questions.md each report also gets a blind check, once per run,
-# before its first review. Later rounds are the reviewer's alone.
+# In a component with task-questions.md each report also gets a blind check before its first
+# review. After a fix, the next round checks only the sentences the fix changed, because a
+# fix once copied a mistake of the reviewer's into a report and later reviews missed it.
 # A reviewer who can see a report tends to agree with it, so one session turns the report
 # into questions, a second answers them from the logs without the report, and
 # blind_check.py compares the two. self_check.py sends the differences to the fix pass.
@@ -233,14 +234,19 @@ blind_check() {
   # answering the questions is never told where the report is.
   local round="$1" list="$OUTPUT_DIR/state/_work/blind.json" folder=/app/blind rc
   python3 scripts/blind_check.py pending --list "$REVIEW_LIST" --since "$RUN_STARTED" --out "$list" && rc=0 || rc=$?
-  [ "$rc" -eq 3 ] && return 0   # every report in this batch had its check
+  [ "$rc" -eq 3 ] && return 0   # nothing here is new since its check
   [ "$rc" -eq 0 ] || return 1
   rm -rf "$folder" "$OUTPUT_DIR/state/_work/questions" && mkdir -p "$folder" || return 1
   echo "[entrypoint] self check round $round: blind check"
   run_claude "question-$round" \
     "Read ${PROMPTS}/task-questions.md and write the questions for every document listed in ${list}. The output folder is ${OUTPUT_DIR}. Report one line per document." \
     ${REVIEW_MODEL:+--model "$REVIEW_MODEL"} --disallowedTools Edit Write mcp__splunk-mcp-server || return 1
-  python3 scripts/blind_check.py prepare --list "$list" --dir "$folder" || return 1
+  python3 scripts/blind_check.py prepare --list "$list" --dir "$folder" && rc=0 || rc=$?
+  if [ "$rc" -eq 3 ]; then      # the changed sentences state no fact, so nothing to answer
+    python3 scripts/blind_check.py compare --list "$list" --dir "$folder"
+    return
+  fi
+  [ "$rc" -eq 0 ] || return 1
   cp "$PROMPTS/task-answers.md" "$folder/task.md" || return 1
   # A session that starts without Splunk cannot get it back, so a second one tries again.
   local attempt

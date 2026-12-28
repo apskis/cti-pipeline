@@ -44,8 +44,8 @@ If the report is about demonstration data, judge it only against what your searc
 ## What to check
 
 1. **The logs say what the report says** (`sources`).
-   - Another session has already checked the hosts, users, counts, times, order and addresses one by one, without seeing the report. Code sends its differences to the fixer, so you do not repeat that list. That check runs once, before the first review. You check what single facts do not show: whether the searches support the conclusions, and what the report did not look for.
-   - **If `state/blind/<id>.json` is older than the report, a fix session has changed the report since that check, and nobody has checked the changes.** For each row under `mismatches`, run your own search and compare it with what the report says now. A row can be a wrong answer or a wider question than the sentence, and `state/_work/fixes/<id>.md` may say so: confirm that too. Then find what else changed: a `quote` under `sheet.questions` that is no longer in the report was rewritten. Check every host, time, count and address in the new wording against the rows of the act itself.
+   - Another session has already checked the hosts, users, counts, times, order and addresses one by one, without seeing the report. Code sends its differences to the fixer, so you do not repeat that list. After a fix it checks the sentences the fix changed. You check what single facts do not show: whether the searches support the conclusions, and what the report did not look for.
+   - **If `state/_work/fixes/<id>.md` exists or `state/blind/<id>.json` has entries under `earlier`, a fix session has worked on this report.** For each row under `mismatches` in `earlier`, and in the file itself if it is older than the report, run your own search and compare it with what the report says now. A row can be a wrong answer or a wider question than the sentence, and `state/_work/fixes/<id>.md` may say so: confirm that too. Then check that the changed sentences still fit the conclusions and the rest of the report.
    - Rerun the search behind each verdict, finding and gap. Compare the rows with the sentence, not with the report's own description of the result.
    - Then **write your own search for the same fact**, built another way. Rerunning a search with a hole in it finds the same hole. Start from the outcome with no filter on who or what caused it, and group by host.
    - Check lists for what is missing, not only for what is wrong. "On hosts A and B" is false if C did it too.
@@ -67,7 +67,7 @@ If the report is about demonstration data, judge it only against what your searc
    - another explanation the evidence fits equally well and the report does not name;
    - severity or certainty the searches do not support, in either direction.
 
-Do not flag style, tone or length. Flag only what would make a reader believe or do something wrong. Confirm every finding with a search before you write it: a wrong flag costs a rebuild and can put an error into a correct report.
+Do not flag style, tone or length. Flag only what would make a reader believe or do something wrong. Confirm every finding with a search before you write it: a wrong flag costs a rebuild and can put an error into a correct report. Read the events themselves, not only their count or address. One review called ordinary page views an attack because they reached the same page, and the fix copied that into the report.
 
 ## Output
 

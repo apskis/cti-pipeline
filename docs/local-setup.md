@@ -166,13 +166,14 @@ What the settings do:
 
 After the hunt the report is checked, in up to three rounds:
 
-1. **Blind check, in the first round only.** One session turns the report into questions with the answers left out. A
+1. **Blind check.** One session turns the report into questions with the answers left out. A
    second session answers them from Splunk without being shown the report. Code compares the
    two, and also lists any address, clock time or host in the report that no question covered.
+   The first round covers the whole report. Later rounds cover only the sentences a fix changed.
 2. **Review.** The Reviewer reads the report and checks whether the searches support its
    conclusions, and whether a lead was left open.
 3. **Fix.** A fix session settles every difference in Splunk and rebuilds the report. In the
-   next round the Reviewer alone confirms the differences and checks what the fix changed.
+   next round the Reviewer confirms the differences, and the blind check covers the changes.
 
 `out/threat-hunting/state/guardrails/` says whether the report was cleared or needs a person,
 and `out/threat-hunting/state/blind/` holds every question and answer. Read the first before
@@ -183,9 +184,10 @@ to act on. `REVIEW=0` turns the checks off.
 Expect the checks to cost more than the hunt. In the 28 December 2026 trial one finished report
 took about 107 minutes and $37 at API prices, against $7 for the hunt. All three known errors
 were fixed and the report was cleared in round 3, but a fix had added a new false statement: it
-called ordinary page views at 09:45 an attack. The Reviewer had made that mistake itself, and
-nothing checks the Reviewer's own claims blind. So check any fact a fix added, as well as the
-ones you plan to act on. The fix notes in `out/threat-hunting/state/_work/fixes/` list them.
+called ordinary page views at 09:45 an attack. The Reviewer had made that mistake itself. The
+blind check of changed sentences was added after that trial to catch this. It has passed a dry
+run without a model, but no real trial yet, and it adds time and cost to each round that
+follows a fix. The fix notes are in `out/threat-hunting/state/_work/fixes/`.
 
 To check a report you already have, without hunting again:
 

@@ -20,7 +20,7 @@ For each issue:
 
 1. **Run the search yourself.** Pass `earliest_time` and `latest_time` as the report's window on every call. Do not take the reviewer's word for it, or the report's.
 2. **If the reviewer is right, correct the fact everywhere it appears**: summary, findings, gaps, indicators, proposed hunts and the evidence appendix. Put the search that proves it, and what it returned, in the appendix entry the sentence cites.
-   **Hold every value you add to the same standard.** The first trial of this pass wrote a new error into a report. Read each new host, time and address from the rows of the act itself. A machine can change address within a day, so an address from another hour is not evidence.
+   **Hold every value you add to the same standard.** The first trial of this pass wrote a new error into a report. Read each new host, time and address from the rows of the act itself. A machine can change address within a day, so an address from another hour is not evidence. Read what an event holds before you call it an attack: a later trial copied the reviewer's mistake into a report, and ordinary page views became an injection.
 3. **Follow through.** A corrected fact can change a classification, a confidence or a verdict, or join two findings into one. Change those too, and say why in the reasoning.
 4. **If a lead was left open, settle it** with searches in the same window, then write what you found.
 5. **If a claim cannot be supported, remove it.** Never invent a search, a result or a count.
@@ -28,7 +28,7 @@ For each issue:
 
 Rules:
 
-- Fix what was flagged and what follows from it. Leave the rest alone.
+- Fix what was flagged and what follows from it. Leave the rest alone. A session that never sees the report will check every sentence you change against the logs.
 - **Never weaken a true finding to pass review.** Do not delete a finding, lower a supported classification or blur a sentence so that it can no longer be checked.
 - If the reviewer is wrong, do not change correct content. Write one or two sentences with the search that shows it to `state/_work/fixes/<id>.md`. The same applies when an issue cannot be fixed honestly. That note goes to {{analyst}}.
 - For demonstration data, use only what your searches return, never what you remember about the dataset. Keep every demonstration notice in place.
