@@ -181,13 +181,13 @@ you use a report: a report file exists as soon as the hunt ends, cleared or not.
 the checks found nothing more to fix, not that every line is right, so check the facts you plan
 to act on. `REVIEW=0` turns the checks off.
 
-Expect the checks to cost more than the hunt. In the 28 December 2026 trial one finished report
-took about 107 minutes and $37 at API prices, against $7 for the hunt. All three known errors
-were fixed and the report was cleared in round 3, but a fix had added a new false statement: it
-called ordinary page views at 09:45 an attack. The Reviewer had made that mistake itself. The
-blind check of changed sentences was added after that trial to catch this. It has passed a dry
-run without a model, but no real trial yet, and it adds time and cost to each round that
-follows a fix. The fix notes are in `out/threat-hunting/state/_work/fixes/`.
+Expect the checks to cost more than the hunt. In the latest trial, on 28 December 2026, one
+finished report took about 152 minutes and $46 at API prices, against $7 for the hunt. The
+report was cleared in round 3, but it was still wrong: two of its three known errors were fixed,
+and the attack still had the wrong source address. The question session had set that sentence
+aside as already covered, when no question asked about the address. An earlier trial that day
+fixed all three, but a fix added a new false statement. So treat a cleared report as checked,
+not as proven. The fix notes are in `out/threat-hunting/state/_work/fixes/`.
 
 To check a report you already have, without hunting again:
 
