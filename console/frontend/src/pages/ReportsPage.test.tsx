@@ -8,7 +8,7 @@ import { AUDIENCE, COMPANIES, DELIVERABLES, DOCUMENT, ME, STAKEHOLDERS } from ".
 
 const answer = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 
-function mockApi(doc: DeliverableDocument = DOCUMENT, people = STAKEHOLDERS) {
+function mockApi(doc: DeliverableDocument = DOCUMENT, people = STAKEHOLDERS, reports = DELIVERABLES) {
   vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
     const url = String(input);
     if (url === "/api/companies") return answer(COMPANIES);
@@ -16,7 +16,7 @@ function mockApi(doc: DeliverableDocument = DOCUMENT, people = STAKEHOLDERS) {
     if (url.startsWith("/api/stakeholders")) return answer(people);
     if (url.startsWith("/api/audience")) return answer(AUDIENCE);
     if (url.startsWith("/api/deliverables/CTI26-137/html")) return answer(doc);
-    return answer(DELIVERABLES);
+    return answer(reports);
   });
 }
 
@@ -26,6 +26,7 @@ const STUCK: Guardrail = {
   rounds: 3,
   corrections: 0,
   open_issues: ["A source was taken down."],
+  fixed_issues: [],
   lint_warnings: 0,
   updated_at: "2026-11-10T21:00:00",
   stale: false,
@@ -52,6 +53,16 @@ describe("Reports page", () => {
 
     await userEvent.click(within(kinds).getByRole("button", { name: /All 3/ }));
     expect(screen.getByText("3 of 3 reports")).toBeInTheDocument();
+  });
+
+  it("points at a match in another kind instead of saying nothing matches", async () => {
+    window.location.hash = "#/reports";
+    mockApi(DOCUMENT, STAKEHOLDERS, DELIVERABLES.map((d) => (d.kind === "hunt" ? { ...d, guardrail: STUCK } : d)));
+    render(<App />);
+    await userEvent.selectOptions(await screen.findByLabelText("Status"), "needs-human");
+    expect(screen.queryByRole("link", { name: /Turla Exchange/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "1 more match in other kinds. Show all." }));
+    expect(screen.getByRole("link", { name: /Turla Exchange/ })).toBeInTheDocument();
   });
 
   it("sums up the checks and the audience above the document", async () => {

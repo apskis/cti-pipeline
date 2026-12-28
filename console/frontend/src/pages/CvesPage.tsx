@@ -5,7 +5,7 @@ import { useCves } from "../api/client";
 import type { Cve } from "../api/types";
 import LoadState from "../components/LoadState";
 import StatusPill from "../components/StatusPill";
-import { filterCves, kevPassed, todayUtc } from "../lib/cves";
+import { EXPLOITATION_VIEW, filterCves, kevPassed, notCheckedInLogs, todayUtc } from "../lib/cves";
 import { formatDay } from "../lib/format";
 import { reportHref } from "../lib/route";
 
@@ -23,21 +23,26 @@ const Ref = ({ id }: { id: string | null }) =>
 
 const Row = ({ cve, today }: { cve: Cve; today: string }) => (
   <tr className="border-t border-line align-top">
-    <td className="whitespace-nowrap px-3 py-2 font-medium">{cve.id}</td>
+    {/* Some rows have a sentence where an ID would be; it wraps so it cannot push the rest away. */}
+    <td className={clsx("px-3 py-2 font-medium", cve.id.length > 20 ? "max-w-44 break-words" : "whitespace-nowrap")}>
+      {cve.id}
+    </td>
     <td className="px-3 py-2">
       <span className="block">{cve.vendor}</span>
       <span className="block text-xs text-muted">{cve.product}</span>
     </td>
-    <td className="px-3 py-2 text-muted">{cve.vuln_type}</td>
-    <td className="whitespace-nowrap px-3 py-2">
-      {cve.cvss_score ?? <span className="text-faint">n/a</span>}
-    </td>
-    <td className="px-3 py-2" title={cve.exploitation}>
-      {/* The register's own wording sits in the tooltip; the pill gives the yes or no. */}
+    {/* Exploitation comes before the score: a big number read first colours all that follows. */}
+    <td className="max-w-72 px-3 py-2">
       <StatusPill
-        status={cve.exploited ? "fail" : "unknown"}
-        label={cve.exploited ? "Exploited" : "Not seen"}
+        status={EXPLOITATION_VIEW[cve.exploitation_level].pill}
+        label={EXPLOITATION_VIEW[cve.exploitation_level].label}
       />
+      {/* The pill is code reading free text, so the text it read stays in sight. */}
+      {cve.exploitation && (
+        <span className="mt-1 line-clamp-2 text-xs text-muted" title={cve.exploitation}>
+          {cve.exploitation}
+        </span>
+      )}
       {cve.kev_due && (
         <span
           className={clsx(
@@ -50,6 +55,14 @@ const Row = ({ cve, today }: { cve: Cve; today: string }) => (
         </span>
       )}
     </td>
+    <td className="whitespace-nowrap px-3 py-2">
+      {cve.cvss_score ?? (
+        <span className="text-muted" title={cve.cvss}>
+          No score yet
+        </span>
+      )}
+    </td>
+    <td className="px-3 py-2 text-muted">{cve.vuln_type}</td>
     <td className="px-3 py-2">
       <Ref id={cve.bulletin_id} />
     </td>
@@ -81,6 +94,7 @@ const CvesPage = () => {
     return <p className="py-16 text-center text-muted">No CVE register under out/ yet.</p>;
   }
 
+  const unseen = notCheckedInLogs(all);
   return (
     <section aria-labelledby="cves-title">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
@@ -123,6 +137,12 @@ const CvesPage = () => {
       <p className="mb-2 text-xs text-muted" aria-live="polite">
         {shown.length} of {all.length} CVEs, newest first
       </p>
+      {unseen > 0 && (
+        <p className="mb-3 rounded-md border border-line bg-raised px-3 py-2 text-sm">
+          {unseen} of {all.length} CVEs could not be looked for in our own logs. Exploitation here is
+          what outside sources report, so no report is not proof that we are clear.
+        </p>
+      )}
       {/* Wide on purpose: the table scrolls inside its box, never the page. */}
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full min-w-[56rem] text-sm">
@@ -130,9 +150,9 @@ const CvesPage = () => {
             <tr>
               <th className="px-3 py-2 font-medium">CVE</th>
               <th className="px-3 py-2 font-medium">Vendor and product</th>
-              <th className="px-3 py-2 font-medium">Type</th>
-              <th className="px-3 py-2 font-medium">CVSS</th>
               <th className="px-3 py-2 font-medium">Exploitation</th>
+              <th className="px-3 py-2 font-medium">CVSS</th>
+              <th className="px-3 py-2 font-medium">Type</th>
               <th className="px-3 py-2 font-medium">Bulletin</th>
               <th className="px-3 py-2 font-medium">Hunt</th>
               <th className="px-3 py-2 font-medium">Added</th>

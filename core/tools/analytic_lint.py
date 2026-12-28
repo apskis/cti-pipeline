@@ -6,7 +6,8 @@ how to write a judgement. A rule in a document is checked by whoever remembers i
 checked every time. It cannot tell whether an analysis is right. It catches the phrasing that
 usually travels with a wrong one: confidence and likelihood fused into one claim (ICD 203),
 blended confidence levels, absolute certainty, invented likelihood words, a clean result
-written as proof of safety, and attribution with no stated confidence.
+written as proof of safety, attribution with no stated confidence, and likelihood words with
+no percentage range anywhere in the document.
 
 Text inside double quotes is skipped. Quoting a source word for word is house policy, and the
 hedging inside the quote is the source's, not ours.
@@ -98,6 +99,8 @@ SOURCED = re.compile(
     r"\baccording to\b|\breport(?:s|ed)?\b|\bsa(?:ys|id)\b|\bclaim(?:s|ed)?\b|\[\d+\]|\{\{E\d+\}\}",
     re.I,
 )
+# "likely (55 to 80%)", "55-80%". One range in the document is enough to show the scale.
+PERCENT_RANGE = re.compile(r"\b\d{1,2}\s*%?\s*(?:to|-|–)\s*\d{1,2}\s*(?:%|percent\b)", re.I)
 QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
 
@@ -156,13 +159,31 @@ def check_sentence(sentence: str, block: int) -> list[Finding]:
     return found
 
 
+def check_ranges(blocks: list[str]) -> list[Finding]:
+    """At most one finding: readers misread likelihood words unless a range sits in the text."""
+    if any(PERCENT_RANGE.search(block) for block in blocks):
+        return []
+    for index, block in enumerate(blocks, start=1):
+        for sentence in sentences(block):
+            if m := LIKELIHOOD.search(sentence):
+                return [Finding(
+                    "WARN", "likelihood-without-range",
+                    f"'{m.group(0)}' is used with no percentage range in the document. Add the "
+                    "ICD 203 range in brackets on first use, such as 'likely (55 to 80%)'.",
+                    _excerpt(sentence), index)]
+    return []
+
+
 def lint_text(blocks: Iterable[str]) -> list[Finding]:
     """Lint a sequence of text blocks (paragraphs, table cells, JSON strings)."""
-    findings: list[Finding] = []
-    for index, block in enumerate(blocks, start=1):
-        for sentence in sentences(strip_quotes(block)):
-            findings.extend(check_sentence(sentence, index))
-    return findings
+    texts = [strip_quotes(block) for block in blocks]
+    findings = [
+        finding
+        for index, text in enumerate(texts, start=1)
+        for sentence in sentences(text)
+        for finding in check_sentence(sentence, index)
+    ]
+    return findings + check_ranges(texts)
 
 
 def _json_strings(node: Any) -> Iterator[str]:

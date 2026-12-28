@@ -19,7 +19,7 @@ import RunHistoryChart from "../components/RunHistoryChart";
 import StatTile from "../components/StatTile";
 import { pickFeatured } from "../lib/featured";
 import { formatCount, formatDay, formatMoney, formatShortDay } from "../lib/format";
-import { clearedLine, needsHuman } from "../lib/guardrails";
+import { AI_LIMIT, clearedLine, neverChecked, needsHuman, openFlags } from "../lib/guardrails";
 import { reportHref } from "../lib/route";
 import { costByDay } from "../lib/runHistory";
 
@@ -115,7 +115,10 @@ const CostCard = ({ runs, error, total }: CostCardProps) => {
  */
 const SelfCheck = ({ counts }: { counts: GuardrailCounts }) => {
   const deliverables = useDeliverables();
-  const waiting = needsHuman(deliverables.data ?? []);
+  const items = deliverables.data;
+  const waiting = needsHuman(items ?? []);
+  const unread = neverChecked(items ?? []);
+  const flags = openFlags(items ?? []);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   return (
     <Card className="mt-6">
@@ -129,12 +132,19 @@ const SelfCheck = ({ counts }: { counts: GuardrailCounts }) => {
           <p className="mt-1 font-medium">{clearedLine(counts)}</p>
           <p className="mt-1 text-sm text-muted">
             Every document is checked against its sources, NVD, the house rules and the bias
-            guardrails, then fixed and checked again by the AI until it passes.
+            guardrails, then fixed and checked again by the AI until it passes. {AI_LIMIT}
           </p>
-          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <StatTile label="Verified first time" value={formatCount(counts.verified)} />
-            <StatTile label="Fixed itself" value={formatCount(counts["self-corrected"])} />
+          {unread > 0 && (
+            <p className="mt-1 text-sm text-muted">
+              {formatCount(unread)} older {unread === 1 ? "document has" : "documents have"} never been
+              through this check, so these numbers say nothing about {unread === 1 ? "it" : "them"}.
+            </p>
+          )}
+          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
+            <StatTile label="Passed first time" value={formatCount(counts.verified)} />
+            <StatTile label="Fixed, then passed" value={formatCount(counts["self-corrected"])} />
             <StatTile label="Still checking" value={formatCount(counts.fixing)} />
+            <StatTile label="Check incomplete" value={formatCount(counts.incomplete)} />
             <StatTile label="Needs you" value={formatCount(counts["needs-human"])} />
           </div>
           {waiting.length > 0 ? (
@@ -154,7 +164,32 @@ const SelfCheck = ({ counts }: { counts: GuardrailCounts }) => {
               ))}
             </ul>
           ) : (
-            <p className="mt-3 text-sm text-ok-ink">Nothing needs you.</p>
+            // The count comes from the summary, so a list still loading, or one that failed,
+            // never reads as "nothing to do".
+            <p className="mt-3 text-sm text-muted">
+              {counts["needs-human"] === 0
+                ? "Nothing from the self check is waiting for you."
+                : items
+                  ? "The list is out of step with the count. Reload the page."
+                  : (deliverables.error?.message ?? "Finding the documents that need you.")}
+            </p>
+          )}
+          {flags.length > 0 && (
+            <details className="mt-3 text-sm">
+              <summary className="cursor-pointer text-warn-ink">
+                {formatCount(flags.length)} older {flags.length === 1 ? "document was" : "documents were"} flagged
+                by the Reviewer and not checked again since
+              </summary>
+              <ul aria-label="Older flags" className="mt-2 space-y-1">
+                {flags.map((d) => (
+                  <li key={d.id}>
+                    <a href={reportHref(d.id)} className="underline">
+                      {d.id} {d.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </>
       )}

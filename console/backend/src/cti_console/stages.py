@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from .deliverables import Deliverable, first_seen_on
+from .guardrails import INCOMPLETE
 from .runs import Run
 
 FEEDS_LINE = re.compile(
@@ -158,8 +159,11 @@ def review_stage(runs: list[Run], items: list[Deliverable], day: date) -> Stage:
         if (d.guardrail.status == "needs-human" if d.guardrail else d.review.verdict == "flag")
     ]
     fixed = [d for d in reviewed if d.guardrail and d.guardrail.status == "self-corrected"]
+    partial = [d for d in reviewed if d.guardrail and d.guardrail.status == INCOMPLETE]
     if waiting:
         note = f"Needs you: {', '.join(d.id for d in waiting[:5])}"
+    elif partial:
+        note = f"Check incomplete: {', '.join(d.id for d in partial[:5])}"
     elif fixed:
         note = f"The AI fixed {len(fixed)} itself; nothing needs you"
     else:
@@ -168,7 +172,7 @@ def review_stage(runs: list[Run], items: list[Deliverable], day: date) -> Stage:
         "review",
         "Self check",
         f"{len(reviewed)} docs, {len(waiting)} need you",
-        "warn" if waiting else "ok",
+        "warn" if waiting else "unknown" if partial else "ok",
         note,
     )
 

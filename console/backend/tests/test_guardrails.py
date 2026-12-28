@@ -15,12 +15,16 @@ from cti_console.pipeline import load_rules
 from cti_console.runs import group_runs, load_sessions
 from cti_console.summary import build_summary
 
-ROUND_FAIL = {"round": 1, "failed": True}
+ROUND_FAIL = {"round": 1, "failed": True, "issues": ["Source says 2 victims", 7]}
+ALL_PASS = {
+    g: "pass"
+    for g in ("sources", "cve_facts", "house_rules", "consistency", "reasoning", "wording")
+}
 ROUND_PASS = {"round": 2, "failed": False}
 FIXED = {
     "id": "CTI26-01",
     "status": "self-corrected",
-    "gates": {"sources": "pass", "wording": "pass", "reasoning": "maybe"},
+    "gates": ALL_PASS,
     "rounds": [ROUND_FAIL, ROUND_PASS],
     "open_issues": [],
     "lint": [{"level": "WARN", "rule": "absolute-certainty"}, {"level": "ERROR"}],
@@ -46,6 +50,15 @@ def test_record_reaches_the_deliverable(settings: Settings) -> None:
     g = _items(settings)["CTI26-01"].guardrail  # type: ignore[attr-defined]
     assert g is not None and g.status == "self-corrected"
     assert (g.rounds, g.corrections, g.lint_warnings) == (2, 1, 1)
+    # What it fixed travels with it, so a reader can check the claim. Non text is dropped.
+    assert g.fixed_issues == ["Source says 2 victims"]
+
+
+def test_a_pass_that_skipped_a_check_is_incomplete(settings: Settings) -> None:
+    gates = {"sources": "pass", "wording": "pass", "reasoning": "maybe"}
+    _write(settings, "CTI26-01", {**FIXED, "gates": gates})
+    g = _items(settings)["CTI26-01"].guardrail  # type: ignore[attr-defined]
+    assert g is not None and g.status == "incomplete"
     # An unknown gate value never shows as a pass, and a missing gate is unchecked.
     assert g.gates["reasoning"] == "unchecked"
     assert g.gates["cve_facts"] == "unchecked"
@@ -65,6 +78,16 @@ def test_record_older_than_document_is_stale(settings: Settings) -> None:
     _write(settings, "CTI26-01", FIXED, mtime=doc.stat().st_mtime - 60)
     g = _items(settings)["CTI26-01"].guardrail  # type: ignore[attr-defined]
     assert g is not None and g.stale is True
+    # The pass was for another version of the document, so it is no longer shown as one.
+    assert g.status == "incomplete"
+
+
+def test_stale_never_hides_that_a_document_needs_a_human(settings: Settings) -> None:
+    doc = settings.out_dir / "bulletin-scan/bulletins/2026/CTI26-01-Good_Bulletin.docx"
+    stuck = {**FIXED, "status": "needs-human"}
+    _write(settings, "CTI26-01", stuck, mtime=doc.stat().st_mtime - 60)
+    g = _items(settings)["CTI26-01"].guardrail  # type: ignore[attr-defined]
+    assert g is not None and g.status == "needs-human"
 
 
 def test_parse_caps_issues() -> None:
@@ -76,7 +99,13 @@ def test_summary_counts_each_state(settings: Settings) -> None:
     _write(settings, "CTI26-01", FIXED)
     _write(settings, "TH26-01", {**FIXED, "status": "needs-human", "open_issues": ["No source"]})
     counts = build_summary(settings)["guardrails"]
-    assert counts == {"verified": 0, "self-corrected": 1, "fixing": 0, "needs-human": 1}
+    assert counts == {
+        "verified": 0,
+        "self-corrected": 1,
+        "fixing": 0,
+        "needs-human": 1,
+        "incomplete": 0,
+    }
 
 
 def _loop_sessions(settings: Settings) -> None:

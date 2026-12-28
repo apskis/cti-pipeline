@@ -71,6 +71,20 @@ describe("App", () => {
     expect(screen.queryByRole("link", { name: /Broken Example/ })).toBeNull();
   });
 
+  it("never says nothing is waiting while the list of what needs you is missing", async () => {
+    const waiting = { ...SUMMARY, guardrails: { ...SUMMARY.guardrails, verified: 4, "needs-human": 1 } };
+    mockApi((url) =>
+      url.startsWith("/api/deliverables")
+        ? Promise.resolve(new Response("", { status: 500 }))
+        : url.startsWith("/api/runs")
+          ? answer(RUNS)
+          : answer(waiting),
+    );
+    render(<App />);
+    expect(await screen.findByText("4 of 5 checked documents passed the AI check")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing from the self check is waiting for you.")).not.toBeInTheDocument();
+  });
+
   it("says how to make output when there is none", async () => {
     const empty = { ...SUMMARY, counts: {}, cves_tracked: null, run_days: 0, last_scan: null };
     mockApi((url) => answer(url.startsWith("/api/summary") ? empty : []));
@@ -110,7 +124,7 @@ describe("App", () => {
       "/api/deliverables/CTI26-137/file",
     );
     const broken = screen.getByRole("link", { name: /Broken Example/ });
-    expect(within(broken).getByText("Broken")).toBeInTheDocument();
+    expect(within(broken).getByText("File broken")).toBeInTheDocument();
     window.location.hash = "";
   });
 

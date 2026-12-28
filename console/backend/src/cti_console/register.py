@@ -33,9 +33,32 @@ COLUMNS = {
     "Remediation Status": "remediation",
     "Observed In Our Logs": "observed",
 }
-# Exploitation Status is free text ("ITW (CISA KEV)", "Active ITW", "No known ITW").
-EXPLOITED = re.compile(r"\bITW\b|exploit|ransomware", re.IGNORECASE)
-NOT_EXPLOITED = re.compile(r"^\s*(?:no|none)\b", re.IGNORECASE)
+# Exploitation Status is free text ("ITW (CISA KEV)", "PoC public; no known ITW"). A bare
+# "exploit" is not enough: "public exploit available" says nothing about attacks.
+EXPLOITED = re.compile(
+    r"\bITW\b|\bin the wild\b|\bexploited\b|\bexploiting\b|\bexploitation\b|\babused\b|ransomware",
+    re.IGNORECASE,
+)
+SUSPECTED = re.compile(
+    r"\b(?:suspected|possible|unconfirmed)\s+(?:ITW|exploitation)\b"
+    r"|\b(?:ITW|exploitation)\s+(?:suspected|unconfirmed)\b",
+    re.IGNORECASE,
+)
+# "no confirmed ITW", "None known", "not exploited": the source looked and reports nothing.
+NONE_REPORTED = re.compile(
+    r"^\s*(?:no|none)\b|\b(?:no|not|never)\s+(?:\w+\s+){0,2}(?:ITW|exploited|exploitation)\b",
+    re.IGNORECASE,
+)
+# A negation covers the rest of its clause, so "not in KEV" is never read as KEV.
+NEGATED_CLAUSE = re.compile(r"\b(?:no|not|none|never)\b[^;|()—]*", re.IGNORECASE)
+KEV = re.compile(r"\bKEV\b")
+# Brackets that belong to the words around them, so they must not end a denial: "not listed in
+# Known Exploited Vulnerabilities (KEV)", "not (yet) in KEV". Any other bracket still does.
+INLINE_BRACKET = re.compile(
+    r"(\bVulnerabilities(?:\s+(?:catalog(?:ue)?|list))?\s*|\bnot\s+)\(([^()]*)\)", re.IGNORECASE
+)
+# Updates quote the status they replace: 'Active ITW (was "no confirmed ITW" on Dec 14)'.
+QUOTED = re.compile(r'"[^"]*"|“[^”]*”')
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
 PIPELINE_ID = re.compile(r"\b(?:CTI|TH)\d{2}-\d{1,4}\b")
 SCORE = re.compile(r"^\s*(\d{1,2}(?:\.\d)?)")
@@ -52,6 +75,9 @@ class Cve:
     kev_added: str | None
     kev_due: str | None
     exploitation: str
+    # confirmed | suspected | none | unknown. "none" means a source reports none, and
+    # "unknown" means the register does not say: neither is proof that nobody is attacked.
+    exploitation_level: str
     exploited: bool
     relevance: str
     hunt_id: str | None
@@ -97,8 +123,31 @@ def _score(cvss: str) -> float | None:
     return float(m[1]) if m and float(m[1]) <= 10 else None
 
 
+def _segment_level(text: str) -> str:
+    if SUSPECTED.search(text):
+        return "suspected"
+    if NONE_REPORTED.search(text):
+        return "none"
+    return "confirmed" if EXPLOITED.search(NEGATED_CLAUSE.sub(" ", text)) else "unknown"
+
+
+def exploitation_level(status: str, kev_added: str | None) -> str:
+    """What the register's free text says about attacks.
+
+    CISA lists a CVE in KEV only when it is known to be exploited, so KEV decides on its own.
+    Otherwise the newest " | UPDATE" segment that says anything about exploitation wins.
+    """
+    current = INLINE_BRACKET.sub(r"\1 \2", QUOTED.sub(" ", status))
+    if kev_added or KEV.search(NEGATED_CLAUSE.sub(" ", current)):
+        return "confirmed"
+    levels = [_segment_level(part) for part in current.split("|")]
+    return next((level for level in reversed(levels) if level != "unknown"), "unknown")
+
+
 def _cve(row: dict[str, str]) -> Cve:
     status = row.get("exploitation", "")
+    kev_added = _date(row.get("kev_added", ""))
+    level = exploitation_level(status, kev_added)
     cvss = row.get("cvss", "")
     return Cve(
         id=row["id"],
@@ -107,10 +156,11 @@ def _cve(row: dict[str, str]) -> Cve:
         vuln_type=row.get("vuln_type", ""),
         cvss=cvss,
         cvss_score=_score(cvss),
-        kev_added=_date(row.get("kev_added", "")),
+        kev_added=kev_added,
         kev_due=_date(row.get("kev_due", "")),
         exploitation=status,
-        exploited=bool(EXPLOITED.search(status)) and not NOT_EXPLOITED.match(status),
+        exploitation_level=level,
+        exploited=level == "confirmed",
         relevance=row.get("relevance", ""),
         hunt_id=_ref(row.get("hunt_id", "")),
         bulletin_id=_ref(row.get("bulletin_id", "")),

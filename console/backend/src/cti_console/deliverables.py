@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
 
-from .guardrails import Guardrail
+from .guardrails import Guardrail, settle
 from .guardrails import load as load_guardrails
 from .pipeline import PipelineRules
 from .reviews import Review
@@ -205,7 +205,7 @@ def _guardrail(found: _Found, records: dict[str, tuple[Guardrail, float]]) -> Gu
     if found.ident not in records:
         return None
     record, written = records[found.ident]
-    return replace(record, stale=found.path.stat().st_mtime > written)
+    return settle(record, stale=found.path.stat().st_mtime > written)
 
 
 def _build(

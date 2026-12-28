@@ -37,6 +37,12 @@ PY
 Today's scan report `reports/scan-YYYY-MM-DD.md` and `state/dedup-log.md` say what the
 scan found and which sources it used. Read them for context, not as proof.
 
+**Another Claude wrote this, and you will find it easy to agree with.** Models rate text
+that reads like their own too highly, most of all when it is wrong. So smooth prose is not
+evidence, and the scan report agreeing with the document is not a second source, because the
+document was built from it. Work claim by claim from the cited source to the document, write
+down what you find, and only then decide the verdict.
+
 ## What to check
 
 1. **Every factual claim has a source, and the source says it.** A claim is a number, a
@@ -102,11 +108,14 @@ this shape:
 
 - `verdict` is `"flag"` when there is at least one finding, otherwise `"pass"` with an
   empty `findings` list.
-- `checks` gives `"pass"` or `"flag"` for each of checks 1 to 5 above, in that order:
+- `checks` gives `"pass"`, `"flag"` or `"unchecked"` for each of checks 1 to 5 above, in that order:
   `sources` (1), `cve_facts` (2), `house_rules` (3), `consistency` (4), `reasoning` (5).
   Each finding names the `check` it belongs to. A check with no CVEs to verify is
   `"pass"`. These drive the guardrail panel April reads, so never mark a check `"pass"`
-  you did not actually perform.
+  you did not actually perform. If a source would not open or a tool failed, write
+  `"unchecked"` for that check and say why in `summary`. The console then shows the
+  document as "Check incomplete", which is the truth. An unread source is not a finding
+  by itself.
 - You may be reviewing a document the pipeline already fixed after an earlier review.
   Judge it fresh, as if you had never seen it. Do not pass it because it was revised,
   and do not repeat an old finding the new version no longer has.
