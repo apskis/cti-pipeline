@@ -52,6 +52,11 @@ NONE_REPORTED = re.compile(
 # A negation covers the rest of its clause, so "not in KEV" is never read as KEV.
 NEGATED_CLAUSE = re.compile(r"\b(?:no|not|none|never)\b[^;|()—]*", re.IGNORECASE)
 KEV = re.compile(r"\bKEV\b")
+# Brackets that belong to the words around them, so they must not end a denial: "not listed in
+# Known Exploited Vulnerabilities (KEV)", "not (yet) in KEV". Any other bracket still does.
+INLINE_BRACKET = re.compile(
+    r"(\bVulnerabilities(?:\s+(?:catalog(?:ue)?|list))?\s*|\bnot\s+)\(([^()]*)\)", re.IGNORECASE
+)
 # Updates quote the status they replace: 'Active ITW (was "no confirmed ITW" on Dec 14)'.
 QUOTED = re.compile(r'"[^"]*"|“[^”]*”')
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
@@ -132,7 +137,7 @@ def exploitation_level(status: str, kev_added: str | None) -> str:
     CISA lists a CVE in KEV only when it is known to be exploited, so KEV decides on its own.
     Otherwise the newest " | UPDATE" segment that says anything about exploitation wins.
     """
-    current = QUOTED.sub(" ", status)
+    current = INLINE_BRACKET.sub(r"\1 \2", QUOTED.sub(" ", status))
     if kev_added or KEV.search(NEGATED_CLAUSE.sub(" ", current)):
         return "confirmed"
     levels = [_segment_level(part) for part in current.split("|")]
