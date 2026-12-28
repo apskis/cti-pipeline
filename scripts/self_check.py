@@ -76,12 +76,15 @@ def lint_document(path: Path) -> list[dict[str, Any]]:
     ]
 
 
-def gate_results(review: dict[str, Any] | None, lint: list[dict[str, Any]]) -> dict[str, str]:
-    """pass / flag / unchecked per gate. A missing reviewer check is "unchecked", never pass."""
+def gate_results(
+    review: dict[str, Any] | None, lint: list[dict[str, Any]], linted: bool = True
+) -> dict[str, str]:
+    """pass / flag / unchecked per gate. A check that did not run is "unchecked", never pass."""
     checks = (review or {}).get("checks") or {}
     gates = {g: checks.get(g, "unchecked") for g in GATES if g != "wording"}
     gates = {g: v if v in ("pass", "flag") else "unchecked" for g, v in gates.items()}
-    gates["wording"] = "flag" if any(f["level"] == "ERROR" for f in lint) else "pass"
+    clean = "pass" if linted else "unchecked"
+    gates["wording"] = "flag" if any(f["level"] == "ERROR" for f in lint) else clean
     return gates
 
 
@@ -111,9 +114,12 @@ def record_item(item: dict[str, str], round_no: int, max_rounds: int) -> dict[st
     ident = item["id"]
     review = read_json(OUT / "state" / "reviews" / f"{ident}.json")
     doc = OUT / item["path"]
-    lint = lint_document(doc) if doc.exists() else []
-    gates = gate_results(review, lint)
+    linted = doc.exists()
+    lint = lint_document(doc) if linted else []
+    gates = gate_results(review, lint, linted)
     issues = open_issues(review, lint)
+    if not linted:
+        issues.append("The document was not there to check.")
     # A gate the reviewer flagged fails the document even if its overall verdict says pass.
     failed = (
         bool(issues) or (review or {}).get("verdict") != "pass" or "flag" in gates.values()
@@ -130,6 +136,8 @@ def record_item(item: dict[str, str], round_no: int, max_rounds: int) -> dict[st
         "round": round_no,
         "checked_at": now(),
         "failed": failed,
+        # Kept per round, so the console can show what a self corrected document got wrong.
+        "issues": issues,
         "review_verdict": (review or {}).get("verdict", "missing"),
         "review_findings": len((review or {}).get("findings", [])),
         "lint_errors": sum(f["level"] == "ERROR" for f in lint),
