@@ -180,11 +180,12 @@ you use a report: a report file exists as soon as the hunt ends, cleared or not.
 the checks found nothing more to fix, not that every line is right, so check the facts you plan
 to act on. `REVIEW=0` turns the checks off.
 
-Expect the checks to cost more than the hunt. In the 27 December 2026 trial one finished report
-took about 78 minutes and $25 at API prices, against $7 for the hunt. The report was cleared in
-round 2 with one of three known errors still in it: the question sheet had recorded an order of
-events backwards, so the wrong report seemed to match the logs. The cause is fixed, but that
-version has not had a full trial yet. A second real error was missed by every check.
+Expect the checks to cost more than the hunt. In the 28 December 2026 trial one finished report
+took about 107 minutes and $37 at API prices, against $7 for the hunt. All three known errors
+were fixed and the report was cleared in round 3, but a fix had added a new false statement: it
+called ordinary page views at 09:45 an attack. The Reviewer had made that mistake itself, and
+nothing checks the Reviewer's own claims blind. So check any fact a fix added, as well as the
+ones you plan to act on. The fix notes in `out/threat-hunting/state/_work/fixes/` list them.
 
 To check a report you already have, without hunting again:
 
