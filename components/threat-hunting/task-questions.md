@@ -44,7 +44,7 @@ Rules:
 
 - **One behaviour per question.** "P on A and B, and Q on C" is two `hosts` questions: who did P, quoting only the words about A and B, and who did Q, quoting only the words about C.
 - **Ask for the whole set.** "On which hosts did P run?", never "Did P run on A?".
-- **Every sequence gets an `order` question.** Text that tells events one after another claims that order, with or without the word "then". The quote may run over two sentences. Labels must say exactly which event is meant and must not hint at the order.
+- **Every sequence gets an `order` question.** Text that tells events one after another claims that order, with or without the word "then". The quote may run over two sentences. Labels must say exactly which event is meant and must not hint at the order. List them in `report` with the event the report puts **first** at the top, even when you know or suspect the logs differ. Never shuffle them: code sorts the labels before the other session sees them.
 - **A `time` question is about one act.** Four acts at four times are four questions, each quoting only its own words, so that a step cannot be left out of the answer.
 - **What did not happen gets a `yesno` question exactly as wide as the sentence.** Keep every limit the sentence states: "no download with curl or wget was run by a shell" asks about curl and wget, not about every download. Add no limit it does not state: if it says "no download was run by a shell", do not name a tool or a host.
 - An address needs a question about the act it belongs to, so that it cannot be answered from other traffic.
@@ -63,7 +63,7 @@ Write `state/_work/questions/<id>.json` under the output folder WITH `python3`:
   "hosts": ["every host name in the report"],
   "questions": [
     {"quote": "Tool X ran on HOST-A and HOST-B", "kind": "hosts", "question": "On which hosts did Tool X run?", "report": ["HOST-A", "HOST-B"]},
-    {"quote": "A script ran. Tool X then started", "kind": "order", "question": "When did each of these first happen?", "report": ["tool x starts", "script runs"]}
+    {"quote": "A script ran. Tool X then started", "kind": "order", "question": "When did each of these first happen?", "report": ["script runs", "tool x starts"]}
   ],
   "skipped": [
     {"quote": "Isolate HOST-A", "reason": "a recommendation"}
@@ -71,8 +71,8 @@ Write `state/_work/questions/<id>.json` under the output folder WITH `python3`:
 }
 ```
 
-(In the second example the labels are out of order on purpose, to show the shape. Yours follow the report.) The window is the report's own, as epoch numbers.
+The window is the report's own, as epoch numbers.
 
-Then run `python3 scripts/blind_check.py questions <question file> <report>`. It lists quotes that are not in the report, questions that give away the answer, and addresses, times, hosts and sequences you left out. Exit 1 means you are not done. Add the missing question; use `skipped` only when its reason is true.
+Then run `python3 scripts/blind_check.py questions <question file> <report>`. It lists quotes that are not in the report, questions that give away the answer, and addresses, times, hosts and sequences you left out. It also reads back every order you recorded, as "the report says A, then B": compare each line with its quote, and correct the list if the report says the opposite. Exit 1 means you are not done. Add the missing question; use `skipped` only when its reason is true.
 
 Finish with one line per item: ID, the number of questions and the number skipped.

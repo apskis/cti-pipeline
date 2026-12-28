@@ -29,7 +29,7 @@ DOWNLOAD = ask("A download ran on HOST-A", "hosts", "Where did the download run?
 STAGERS = ask("Stagers then ran at 10:01 on HOST-A and HOST-B", "hosts",
               "Where did stagers run?", "HOST-A", "HOST-B")
 ORDER = ask("A download ran on HOST-A. Stagers then ran", "order",
-            "When did each first happen?", "stagers", "download")
+            "When did each first happen?", "download", "stagers")
 TIME = ask("Stagers then ran at 10:01", "time", "When did stagers run?", "10:01")
 PARENT_P = ask("Parents were p.exe on HOST-A", "hosts", "Where did p.exe start one?", "HOST-A")
 PARENT_Q = ask("and q.exe on HOST-B", "hosts", "Where did q.exe start one?", "HOST-B")
@@ -71,6 +71,18 @@ class Questions(unittest.TestCase):
         reworded = {**ADDRESS, "quote": "It came from 10.0.0.5"}
         self.assertIn("Not a quote", self._problems([*without(ADDRESS), reworded])[0])
 
+    def test_recorded_order_is_read_back_beside_its_quote(self) -> None:
+        # A trial recorded an order backwards, and the wrong report then matched the logs.
+        [line] = bc.order_readback(sheet(ALL))
+        self.assertIn("the report says download, then stagers", line)
+        self.assertIn(ORDER["quote"], line)
+
+    def test_the_example_order_follows_its_quote(self) -> None:
+        guide = Path(__file__).resolve().parent.parent / "components/threat-hunting/task-questions.md"
+        example = next(line for line in guide.read_text(encoding="utf-8").splitlines()
+                       if '"kind": "order"' in line)
+        self.assertLess(example.index("script runs"), example.index("tool x starts"))
+
     def test_sentence_set_aside_needs_a_reason(self) -> None:
         aside = {"quote": "The source was 10.0.0.5."}
         self.assertTrue(self._problems(without(ADDRESS), skipped=[aside]))
@@ -87,7 +99,8 @@ class Comparing(unittest.TestCase):
         text = json.dumps(bc.blind_sheet(sheet(ALL)))
         for secret in ("HOST-A", "HOST-B", "10.0.0.5", "10:01", "quote"):
             self.assertNotIn(secret, text)
-        order = bc.blind_sheet(sheet([ORDER]))["questions"][0]
+        late_first = {**ORDER, "report": ["stagers", "download"]}
+        order = bc.blind_sheet(sheet([late_first]))["questions"][0]
         self.assertEqual(order["items"], ["download", "stagers"])  # sorted, whatever was said
 
     def test_hosts(self) -> None:
@@ -95,8 +108,8 @@ class Comparing(unittest.TestCase):
         self.assertTrue(self._differs(STAGERS, "HOST-A", "HOST-B", "HOST-C"))
 
     def test_order_uses_the_first_time_of_each_event(self) -> None:
-        self.assertFalse(self._differs(ORDER, "09:59:48 stagers", "11:57:15 download"))
-        self.assertTrue(self._differs(ORDER, "11:00:00 stagers", "09:57:15 download"))
+        self.assertTrue(self._differs(ORDER, "09:59:48 stagers", "11:57:15 download"))
+        self.assertFalse(self._differs(ORDER, "11:00:00 stagers", "09:57:15 download"))
         self.assertTrue(self._differs(ORDER, "stagers", "download"))
 
     def test_address_time_and_user(self) -> None:
@@ -130,7 +143,7 @@ class Comparing(unittest.TestCase):
         bc._write(bc._sheet_path("TH26-01-Complete"), sheet(ALL))
         self.assertEqual(bc.cmd_prepare(batch, folder), 0)
         self.assertEqual(bc.cmd_compare(batch, folder), 1)  # no answers yet
-        good = [["HOST-A"], ["HOST-A", "HOST-B"], ["09:00:00 stagers", "10:00:00 download"],
+        good = [["HOST-A"], ["HOST-A", "HOST-B"], ["10:00:00 stagers", "09:00:00 download"],
                 ["10:01:41"], ["HOST-A"], ["HOST-B"], ["10.0.0.9"]]
         answers = [{"id": f"q{i}", "values": v} for i, v in enumerate(good, 1)]
         bc._write(folder / "TH26-01-Complete" / "answers.json", {"answers": answers})

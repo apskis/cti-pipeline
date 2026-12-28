@@ -180,12 +180,11 @@ you use a report: a report file exists as soon as the hunt ends, cleared or not.
 the checks found nothing more to fix, not that every line is right, so check the facts you plan
 to act on. `REVIEW=0` turns the checks off.
 
-Expect the checks to cost more than the hunt. In a trial that ran the blind check in all three
-rounds, one finished report took about 3 hours 25 minutes and $67 at API prices, against $7 for
-the hunt. Round 1 corrected three known errors that earlier checks had missed. Round 3 raised
-three false alarms and one real error, and another real error was missed by every check. The
-blind check now runs once and its false alarms have been cut, but that version has not had a
-full trial yet.
+Expect the checks to cost more than the hunt. In the 27 December 2026 trial one finished report
+took about 78 minutes and $25 at API prices, against $7 for the hunt. The report was cleared in
+round 2 with one of three known errors still in it: the question sheet had recorded an order of
+events backwards, so the wrong report seemed to match the logs. The cause is fixed, but that
+version has not had a full trial yet. A second real error was missed by every check.
 
 To check a report you already have, without hunting again:
 

@@ -183,6 +183,13 @@ def question_problems(sheet: dict[str, Any], blocks: list[str]) -> list[str]:
     return problems
 
 
+def order_readback(sheet: dict[str, Any]) -> list[str]:
+    """Each recorded order as a sentence. One recorded backwards hides a real error."""
+    return [f'Check this order: the report says {", then ".join(_strings(q.get("report")))}. '
+            f'Quote: "{q.get("quote")}"'
+            for q in _dicts(sheet.get("questions")) if q.get("kind") == "order"]
+
+
 def blind_sheet(sheet: dict[str, Any]) -> dict[str, Any]:
     """The questions without the report's words or values."""
     asked = []
@@ -297,6 +304,7 @@ def cmd_questions(sheet_path: Path, report: Path) -> int:
         return 2
     problems = question_problems(sheet, analytic_lint.read_blocks(report))
     print("\n".join(problems) or f"{len(sheet['questions'])} questions, nothing left out")
+    print("\n".join(order_readback(sheet)))
     return 1 if problems else 0
 
 
