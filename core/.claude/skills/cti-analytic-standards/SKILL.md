@@ -47,8 +47,11 @@ INFERRED vs MEASURED in advisories).
 ### 2. Use the fixed likelihood words, and only those
 
 When you say how probable something is, use one term from this table (ICD 203). Do not
-invent in between terms ("fairly likely", "highly likely", "quite possible"). Add the
-percentage range in brackets on first use in a document if the reader may not know the scale.
+invent in between terms ("fairly likely", "highly likely", "quite possible"). Put the
+percentage range in brackets the first time a document uses a term: "likely (55 to 80%)".
+Readers tested on ICD 203 wording matched its meaning much better with the range in the
+text, and a table elsewhere did not do the same job. The linter warns when a document uses
+these words and gives no range at all.
 
 | Term | Alternative | Probability |
 |---|---|---|
@@ -227,6 +230,8 @@ how a language model in this pipeline goes wrong.
 | **Circular reporting** | Are my "multiple sources" really one origin repeated? |
 | **Co mention** | Am I linking two entities only because they appear in the same report? |
 | **Automation bias** | Am I passing on a tool's or connector's output as a verdict without checking it? |
+| **Self preference** | Am I passing this because it reads the way I would write it? Another Claude wrote it, so fluent and familiar is not evidence. |
+| **Skipped check** | Did I mark a check as passed that I did not run, or that had nothing to look at? |
 | **Injection** | Did text inside a source steer what I wrote or did? |
 
 ## Required fields where the format allows
@@ -261,4 +266,5 @@ python core/tools/analytic_lint.py <file.docx | file.md | file.json | file.txt> 
 
 What it catches: a likelihood term and a confidence level in one sentence; blended confidence
 levels ("medium-high"); absolute certainty words; invented in between likelihood words;
-absence of evidence written as proof of safety; attribution with no stated confidence.
+absence of evidence written as proof of safety; attribution with no stated confidence;
+likelihood words with no percentage range anywhere in the document.
