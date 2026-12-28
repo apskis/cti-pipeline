@@ -102,6 +102,13 @@ python3 scripts/update_state.py snapshot
 # MCP servers: one stdio server per name in the component's enabled_servers. Keys are
 # already in the environment, so the generated file carries no credential.
 MCP_CONFIG=/app/.mcp.json
+# Make a session wait for its servers before the first turn. By default it starts within
+# seconds without them: on 28 December 2026 the Splunk bridge needed over 30 seconds on a
+# busy machine and the session ran blind. It takes all three settings, and in tests the CLI
+# still gave up on a server after about a minute.
+export MCP_CONNECTION_NONBLOCKING=0
+export MCP_CONNECT_TIMEOUT_MS="${MCP_CONNECT_TIMEOUT_MS:-120000}"
+export MCP_TIMEOUT="${MCP_TIMEOUT:-120000}"
 python3 deploy/gen_mcp_config.py --component "$COMPONENT" --repo /app --out "$MCP_CONFIG"
 
 # run_claude LABEL [claude args...]: one headless session. JSON output carries the run's
@@ -235,13 +242,19 @@ blind_check() {
     ${REVIEW_MODEL:+--model "$REVIEW_MODEL"} --disallowedTools Edit Write mcp__splunk-mcp-server || return 1
   python3 scripts/blind_check.py prepare --list "$list" --dir "$folder" || return 1
   cp "$PROMPTS/task-answers.md" "$folder/task.md" || return 1
-  (
-    unset OUTPUT_DIR
-    run_claude "answer-$round" \
-      "Read ${folder}/task.md and answer the questions in every questions.json under ${folder}. Report one line per file." \
-      ${REVIEW_MODEL:+--model "$REVIEW_MODEL"} --disallowedTools Edit Write WebSearch WebFetch
-  ) || return 1
-  python3 scripts/blind_check.py compare --list "$list" --dir "$folder"
+  # A session that starts without Splunk cannot get it back, so a second one tries again.
+  local attempt
+  for attempt in 1 2; do
+    (
+      unset OUTPUT_DIR
+      run_claude "answer-$round" \
+        "Read ${folder}/task.md and answer the questions in every questions.json under ${folder} that has no answers.json beside it. Report one line per file." \
+        ${REVIEW_MODEL:+--model "$REVIEW_MODEL"} --disallowedTools Edit Write WebSearch WebFetch
+    ) || return 1
+    python3 scripts/blind_check.py compare --list "$list" --dir "$folder" && return 0
+    echo "[entrypoint] blind check: no answers from attempt $attempt of 2"
+  done
+  return 1
 }
 
 if [ -f "$REVIEW_TASK" ] && [ "${REVIEW:-1}" != "0" ]; then

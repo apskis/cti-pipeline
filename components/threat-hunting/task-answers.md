@@ -8,6 +8,8 @@ Answer a list of questions about a set of logs. Someone else needs the facts and
 
 ## Searching
 
+**If the Splunk tool is missing or cannot connect, stop at once.** Say so in one line and write no `answers.json`: a new session will try again. Do not wait for it or set a timer. Ending your turn ends the session, so nothing would wake you.
+
 `mcp__splunk-mcp-server__splunk_run_query` runs a search. **Pass `earliest_time` and `latest_time` on every call**, from the `window` in the question file. Left out, the tool searches the last six hours and the empty answer looks real.
 
 - First list the sourcetypes in the index with their counts, so you know which source can answer what.
