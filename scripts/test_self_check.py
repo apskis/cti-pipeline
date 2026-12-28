@@ -61,6 +61,8 @@ class SelfCheckTest(unittest.TestCase):
         self.assertEqual(record["status"], "self-corrected")
         self.assertEqual(len(record["rounds"]), 2)
         self.assertEqual(record["open_issues"], [])
+        # What was wrong stays on record, so "fixed itself" can be checked.
+        self.assertIn("source says 2", record["rounds"][0]["issues"][0])
 
     def test_still_failing_on_the_last_round_needs_a_human(self) -> None:
         finding = [{"claim": "3 victims", "problem": "source says 2", "source": "x"}]
@@ -121,6 +123,13 @@ class SelfCheckTest(unittest.TestCase):
         self.assertIn("did not finish", sc.record_item(item, 1, 3)["open_issues"][0])
         blind.unlink()
         self.assertIn("did not finish", sc.record_item(item, 2, 3)["open_issues"][0])
+
+    def test_a_missing_document_is_never_a_pass(self) -> None:
+        sc.write_json(self.out / "state" / "reviews" / "CTI26-01.json",
+                      {"verdict": "pass", "checks": ALL_PASS})
+        record = sc.record_item({"id": "CTI26-01", "path": "gone.md"}, 1, 3)
+        self.assertEqual(record["gates"]["wording"], "unchecked")
+        self.assertEqual(record["status"], "fixing")
 
     def test_finalize_routes_an_unfixed_document_with_the_fixers_reason(self) -> None:
         self._round(BAD, "pass", 1)

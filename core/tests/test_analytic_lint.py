@@ -32,7 +32,7 @@ def test_likelihood_and_confidence_in_one_sentence_is_an_error(text: str) -> Non
 
 def test_split_sentences_pass() -> None:
     text = (
-        "We assess the actor is likely to target sequencing firms. "
+        "We assess the actor is likely (55 to 80%) to target sequencing firms. "
         "We hold this with moderate confidence because only one vendor reports it."
     )
     assert rules(text) == set()
@@ -126,3 +126,15 @@ def test_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert analytic_lint.main([str(bad)]) == 1
     assert analytic_lint.main([str(tmp_path / "missing.md")]) == 2
     assert "mixed-confidence-likelihood" in capsys.readouterr().out
+
+
+def test_likelihood_with_no_range_warns_once_per_document() -> None:
+    found = lint_text(["It is likely to recur.", "It is very likely to spread."])
+    assert [f.rule for f in found] == ["likelihood-without-range"]
+    assert found[0].level == "WARN"
+
+
+@pytest.mark.parametrize("shown", ["likely (55 to 80%)", "likely (55-80%)", "likely (55% to 80%)"])
+def test_one_range_in_the_document_is_enough(shown: str) -> None:
+    found = lint_text([f"The actor is {shown} to return.", "It is unlikely to spread."])
+    assert found == []

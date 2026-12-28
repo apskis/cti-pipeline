@@ -2,10 +2,10 @@ import clsx from "clsx";
 import { CircleCheck, CircleDashed, CircleX, LoaderCircle, ShieldAlert, ShieldCheck } from "lucide-react";
 
 import type { GateResult, Guardrail } from "../api/types";
-import { CHECKED_KINDS, GATES, STATUS_VIEW, headline, roundsLine } from "../lib/guardrails";
+import { AI_LIMIT, CHECKED_KINDS, GATES, STATUS_VIEW, headline, roundsLine } from "../lib/guardrails";
 import StatusPill from "./StatusPill";
 
-/** The pill on a Reports list row: Verified, Fixed itself, Checking or Needs you. */
+/** The pill on a Reports list row, such as "Passed AI check" or "Needs you". */
 export const GuardrailBadge = ({ guardrail }: { guardrail: Guardrail | null }) => {
   if (!guardrail) return null;
   const view = STATUS_VIEW[guardrail.status];
@@ -34,7 +34,8 @@ const Gate = ({ label, result }: { label: string; result: GateResult }) => {
         )}
       />
       <span>{label}</span>
-      <span className="sr-only">: {GATE_WORD[result]}</span>
+      {/* A skipped check must not pass for a tick at a glance, so it says so on screen. */}
+      <span className={result === "pass" ? "sr-only" : "font-medium"}>: {GATE_WORD[result]}</span>
     </li>
   );
 };
@@ -51,18 +52,21 @@ const GuardrailPanel = ({ kind, guardrail }: { kind: string; guardrail: Guardrai
     );
   }
   const needsYou = guardrail.status === "needs-human";
-  const Icon = needsYou ? ShieldAlert : guardrail.status === "fixing" ? LoaderCircle : ShieldCheck;
+  const cleared = guardrail.status === "verified" || guardrail.status === "self-corrected";
+  const Icon = needsYou ? ShieldAlert : cleared ? ShieldCheck : guardrail.status === "fixing" ? LoaderCircle : CircleDashed;
   return (
     <section
       aria-label="AI self check"
       className={clsx(
         "mb-4 rounded-xl border p-4 text-sm",
-        needsYou ? "border-warn-ink/30 bg-warn-bg text-warn-ink" : "border-ok-ink/30 bg-ok-bg/40",
+        needsYou && "border-warn-ink/30 bg-warn-bg text-warn-ink",
+        cleared && "border-ok-ink/30 bg-ok-bg/40",
+        !needsYou && !cleared && "border-line bg-surface",
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 font-medium">
-          <Icon aria-hidden size={18} className={needsYou ? undefined : "text-ok-ink"} />
+          <Icon aria-hidden size={18} className={cleared ? "text-ok-ink" : undefined} />
           {headline(guardrail)}
         </p>
         <span className="flex items-center gap-2 text-xs opacity-80">
@@ -77,6 +81,16 @@ const GuardrailPanel = ({ kind, guardrail }: { kind: string; guardrail: Guardrai
           ))}
         </ol>
       )}
+      {guardrail.fixed_issues.length > 0 && (
+        <div className="mt-3">
+          <p className="font-medium">What it found and fixed</p>
+          <ul aria-label="Fixed problems" className="mt-1 list-disc space-y-1 pl-5">
+            {guardrail.fixed_issues.map((issue, i) => (
+              <li key={i}>{issue}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <ul aria-label="Guardrails" className="mt-3 grid gap-1 text-xs sm:grid-cols-2">
         {GATES.map((g) => (
           <Gate key={g.key} label={g.label} result={guardrail.gates[g.key] ?? "unchecked"} />
@@ -88,11 +102,12 @@ const GuardrailPanel = ({ kind, guardrail }: { kind: string; guardrail: Guardrai
           the AI to weigh, none blocking.
         </p>
       )}
-      {guardrail.stale && (
+      {guardrail.stale && guardrail.status !== "incomplete" && (
         <p className="mt-1 text-xs opacity-80">
           The document changed after this check. The next run checks it again.
         </p>
       )}
+      {cleared && <p className="mt-3 text-xs text-muted">{AI_LIMIT}</p>}
     </section>
   );
 };

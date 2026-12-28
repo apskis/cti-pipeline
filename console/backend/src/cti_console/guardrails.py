@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -21,6 +21,10 @@ STATUSES = ("verified", "self-corrected", "fixing", "needs-human")
 # In the order the panel lists them; the labels live in the frontend.
 GATES = ("sources", "cve_facts", "house_rules", "consistency", "reasoning", "wording")
 GATE_RESULTS = ("pass", "flag", "unchecked")
+CLEARED = ("verified", "self-corrected")
+# Never written by the loop. The console shows it in place of a cleared status that no longer
+# holds: a check was skipped, or the document changed after it passed.
+INCOMPLETE = "incomplete"
 MAX_ISSUES = 10
 MAX_TEXT = 500
 
@@ -33,6 +37,8 @@ class Guardrail:
     # Rounds that failed before the last one: how many times the AI caught itself.
     corrections: int
     open_issues: list[str]
+    # What the failed rounds found, so "fixed itself" can be checked and not just believed.
+    fixed_issues: list[str]
     lint_warnings: int
     updated_at: str
     # True when the document changed after this record, so it may be out of date.
@@ -52,21 +58,39 @@ def _rounds(raw: object) -> list[dict[str, object]]:
     return [r for r in raw if isinstance(r, dict)] if isinstance(raw, list) else []
 
 
+def _issues(raw: object) -> list[str]:
+    given = raw if isinstance(raw, list) else []
+    return [t for i in given if (t := _text(i))][:MAX_ISSUES]
+
+
+def _fixed_issues(status: str, rounds: list[dict[str, object]]) -> list[str]:
+    if status != "self-corrected":
+        return []
+    found = [t for r in rounds[:-1] for t in _issues(r.get("issues"))]
+    return list(dict.fromkeys(found))[:MAX_ISSUES]
+
+
+def settle(record: Guardrail, stale: bool) -> Guardrail:
+    """The record as it stands now: a pass that skipped a check, or is out of date, is not
+    shown as a pass."""
+    holds = not stale and "unchecked" not in record.gates.values()
+    status = record.status if holds or record.status not in CLEARED else INCOMPLETE
+    return replace(record, status=status, stale=stale)
+
+
 def parse(data: object) -> Guardrail | None:
     """A Guardrail from self_check.py's JSON, or None when it is not the agreed shape."""
     if not isinstance(data, dict) or data.get("status") not in STATUSES:
         return None
     rounds = _rounds(data.get("rounds"))
-    issues = data.get("open_issues")
     lint = data.get("lint")
     return Guardrail(
         status=data["status"],
         gates=_gates(data.get("gates")),
         rounds=len(rounds),
         corrections=sum(1 for r in rounds[:-1] if r.get("failed") is True),
-        open_issues=[t for i in (issues if isinstance(issues, list) else []) if (t := _text(i))][
-            :MAX_ISSUES
-        ],
+        open_issues=_issues(data.get("open_issues")),
+        fixed_issues=_fixed_issues(data["status"], rounds),
         lint_warnings=sum(
             1 for f in (lint if isinstance(lint, list) else [])
             if isinstance(f, dict) and f.get("level") == "WARN"
@@ -94,7 +118,7 @@ def load(out_dir: Path) -> dict[str, tuple[Guardrail, float]]:
 
 def counts_by_status(records: list[Guardrail | None]) -> dict[str, int]:
     """How many documents ended in each state, for the overview tile."""
-    counts = dict.fromkeys(STATUSES, 0)
+    counts = dict.fromkeys((*STATUSES, INCOMPLETE), 0)
     for record in records:
         if record is not None:
             counts[record.status] += 1

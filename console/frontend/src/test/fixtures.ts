@@ -71,7 +71,7 @@ export const RUNS: Run[] = [
 export const SUMMARY: Summary = {
   generated_at: "2026-11-10T22:00:00+00:00",
   counts: { bulletin: 151, hunt: 54, awareness: 19 },
-  guardrails: { verified: 0, "self-corrected": 0, fixing: 0, "needs-human": 0 },
+  guardrails: { verified: 0, "self-corrected": 0, fixing: 0, "needs-human": 0, incomplete: 0 },
   cves_tracked: 67,
   total_cost_usd: 49.07,
   run_days: 4,
@@ -132,6 +132,7 @@ const cve = (id: string, overrides: Partial<Cve>): Cve => ({
   kev_added: null,
   kev_due: null,
   exploitation: "None known",
+  exploitation_level: "none",
   exploited: false,
   relevance: "",
   hunt_id: null,
@@ -151,6 +152,7 @@ export const CVES: CveRegister = {
       vendor: "Globex",
     }),
     cve("CVE-2026-0001", {
+      exploitation_level: "confirmed",
       exploited: true,
       exploitation: "ITW (CISA KEV)",
       kev_added: "2026-11-09",
