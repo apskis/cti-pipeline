@@ -198,7 +198,11 @@ def question_problems(sheet: dict[str, Any], blocks: list[str],
     for kind, pattern in (("addresses", ADDRESS), ("time", CLOCK)):
         asked = {m for q in questions if q.get("kind") == kind
                  for v in _strings(q.get("report")) for m in pattern.findall(v)}
-        asked |= {m for s in skipped for m in pattern.findall(s)} | {MIDNIGHT}
+        # A skipped sentence once hid a wrong address as "asked above" when nothing had asked
+        # about it, so only a question covers an address.
+        excused = skipped if kind == "time" else [
+            str(q.get("quote", "")) for q in questions if q.get("kind") == "yesno"]
+        asked |= {m for s in excused for m in pattern.findall(s)} | {MIDNIGHT}
         if missing := sorted(set(pattern.findall("\n".join(sentences))) - asked):
             problems.append(f"In the report but in no {kind} question: {', '.join(missing)}")
 

@@ -84,10 +84,22 @@ class Questions(unittest.TestCase):
         self.assertLess(example.index("script runs"), example.index("tool x starts"))
 
     def test_sentence_set_aside_needs_a_reason(self) -> None:
-        aside = {"quote": "The source was 10.0.0.5."}
-        self.assertTrue(self._problems(without(ADDRESS), skipped=[aside]))
+        aside = {"quote": REPORT[1]}
+        self.assertTrue(self._problems(without(PARENT_P, PARENT_Q), skipped=[aside]))
         reasoned = {**aside, "reason": "a repeat"}
-        self.assertEqual(self._problems(without(ADDRESS), skipped=[reasoned]), [])
+        self.assertEqual(self._problems(without(PARENT_P, PARENT_Q), skipped=[reasoned]), [])
+
+    def test_address_in_a_sentence_set_aside_still_needs_a_question(self) -> None:
+        # A trial set a wrong address aside as "asked above" when nothing had asked about it.
+        aside = {"quote": "The source was 10.0.0.5.", "reason": "repeats an address asked above"}
+        self.assertIn("10.0.0.5", self._problems(without(ADDRESS), skipped=[aside])[0])
+        self.assertEqual(self._problems(ALL, skipped=[aside]), [])
+
+    def test_address_that_was_never_seen_is_covered_by_a_yes_or_no(self) -> None:
+        report = [*REPORT, "Nothing contacted 10.0.0.7."]
+        never = ask("Nothing contacted 10.0.0.7", "yesno", "Did a host contact the server?", "no")
+        self.assertIn("10.0.0.7", bc.question_problems(sheet(ALL), report)[0])
+        self.assertEqual(bc.question_problems(sheet([*ALL, never]), report), [])
 
 
 class Comparing(unittest.TestCase):
@@ -196,8 +208,8 @@ class AfterAFix(unittest.TestCase):
         self.assertEqual(problems([NEW_ADDRESS, NEW_TIME]), [])
         self.assertIn("Neither asked", problems([NEW_ADDRESS])[0])
         self.assertIn("did not change", problems([NEW_ADDRESS, NEW_TIME, PARENT_P])[0])
-        aside = [{"quote": s, "reason": "no fact"} for s in NEW]
-        self.assertEqual(problems([], skipped=aside), [])
+        aside = [{"quote": NEW[1], "reason": "no fact"}]
+        self.assertEqual(problems([NEW_ADDRESS], skipped=aside), [])
         self.assertTrue(problems([]))
 
     def test_whole_path_after_a_fix(self) -> None:

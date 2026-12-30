@@ -53,7 +53,7 @@ Rules:
 - **Keep what the report calls the event.** If it says an attack, an injection or a download was seen at a time, ask when that attack, injection or download was seen, and what in the event has to show it. Do not ask about requests or connections in general: ordinary ones to the same page would then confirm an attack that did not happen.
 - **"Again", "already", "re ran" and "the same" are claims too.** Ask when each of the acts first happened, as an `order` or a `time` question.
 - **What did not happen gets a `yesno` question exactly as wide as the sentence.** Keep every limit the sentence states: "no download with curl or wget was run by a shell" asks about curl and wget, not about every download. Add no limit it does not state: if it says "no download was run by a shell", do not name a tool or a host.
-- An address needs a question about the act it belongs to, so that it cannot be answered from other traffic.
+- An address needs a question about the act it belongs to, so that it cannot be answered from other traffic. Every address in the report needs one: skipping its sentence does not cover it. Ask for it with an `addresses` question, or with a `yesno` question when the report says nothing was seen for it.
 - A question must stand alone. Do not mention the report, a finding, or that anything might be wrong.
 - Skip nothing silently. A sentence that states no fact about the logs, or repeats a fact you already ask about, goes in `skipped` with the reason. A repeat with a different value is not a repeat: ask about it.
 
