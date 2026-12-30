@@ -102,6 +102,13 @@ python3 scripts/update_state.py snapshot
 # MCP servers: one stdio server per name in the component's enabled_servers. Keys are
 # already in the environment, so the generated file carries no credential.
 MCP_CONFIG=/app/.mcp.json
+# Make a session wait for its servers before the first turn. By default it starts within
+# seconds without them: on 28 December 2026 the Splunk bridge needed over 30 seconds on a
+# busy machine and the session ran blind. It takes all three settings, and in tests the CLI
+# still gave up on a server after about a minute.
+export MCP_CONNECTION_NONBLOCKING=0
+export MCP_CONNECT_TIMEOUT_MS="${MCP_CONNECT_TIMEOUT_MS:-120000}"
+export MCP_TIMEOUT="${MCP_TIMEOUT:-120000}"
 python3 deploy/gen_mcp_config.py --component "$COMPONENT" --repo /app --out "$MCP_CONFIG"
 
 # run_claude LABEL [claude args...]: one headless session. JSON output carries the run's
@@ -213,8 +220,49 @@ fi
 # documents are built and still worth shipping. REVIEW=0 turns the loop off; REVIEW_ALL=1
 # reviews older unreviewed documents too (REVIEW_BATCH at a time), e.g. with SKIP_SCAN=1.
 # FIX_MODEL defaults to the reviewer's model, because fixing reasoning is judgement.
+#
+# In a component with task-questions.md each report also gets a blind check before its first
+# review. After a fix, the next round checks only the sentences the fix changed, because a
+# fix once copied a mistake of the reviewer's into a report and later reviews missed it.
+# A reviewer who can see a report tends to agree with it, so one session turns the report
+# into questions, a second answers them from the logs without the report, and
+# blind_check.py compares the two. self_check.py sends the differences to the fix pass.
 REVIEW_TASK="$PROMPTS/task-review.md"
 FIX_TASK="$PROMPTS/task-fix.md"
+blind_check() {
+  # A folder outside the output, and OUTPUT_DIR unset for the answers, so that the session
+  # answering the questions is never told where the report is.
+  local round="$1" list="$OUTPUT_DIR/state/_work/blind.json" folder=/app/blind rc
+  python3 scripts/blind_check.py pending --list "$REVIEW_LIST" --since "$RUN_STARTED" --out "$list" && rc=0 || rc=$?
+  [ "$rc" -eq 3 ] && return 0   # nothing here is new since its check
+  [ "$rc" -eq 0 ] || return 1
+  rm -rf "$folder" "$OUTPUT_DIR/state/_work/questions" && mkdir -p "$folder" || return 1
+  echo "[entrypoint] self check round $round: blind check"
+  run_claude "question-$round" \
+    "Read ${PROMPTS}/task-questions.md and write the questions for every document listed in ${list}. The output folder is ${OUTPUT_DIR}. Report one line per document." \
+    ${REVIEW_MODEL:+--model "$REVIEW_MODEL"} --disallowedTools Edit Write mcp__splunk-mcp-server || return 1
+  python3 scripts/blind_check.py prepare --list "$list" --dir "$folder" && rc=0 || rc=$?
+  if [ "$rc" -eq 3 ]; then      # the changed sentences state no fact, so nothing to answer
+    python3 scripts/blind_check.py compare --list "$list" --dir "$folder"
+    return
+  fi
+  [ "$rc" -eq 0 ] || return 1
+  cp "$PROMPTS/task-answers.md" "$folder/task.md" || return 1
+  # A session that starts without Splunk cannot get it back, so a second one tries again.
+  local attempt
+  for attempt in 1 2; do
+    (
+      unset OUTPUT_DIR
+      run_claude "answer-$round" \
+        "Read ${folder}/task.md and answer the questions in every questions.json under ${folder} that has no answers.json beside it. Report one line per file." \
+        ${REVIEW_MODEL:+--model "$REVIEW_MODEL"} --disallowedTools Edit Write WebSearch WebFetch
+    ) || return 1
+    python3 scripts/blind_check.py compare --list "$list" --dir "$folder" && return 0
+    echo "[entrypoint] blind check: no answers from attempt $attempt of 2"
+  done
+  return 1
+}
+
 if [ -f "$REVIEW_TASK" ] && [ "${REVIEW:-1}" != "0" ]; then
   REVIEW_LIST="$OUTPUT_DIR/state/_work/review.json"
   FIX_LIST="$OUTPUT_DIR/state/_work/fix.json"
@@ -225,6 +273,10 @@ if [ -f "$REVIEW_TASK" ] && [ "${REVIEW:-1}" != "0" ]; then
   rm -rf "$OUTPUT_DIR/state/_work/fixes"
   for round in $(seq 1 "$ROUNDS"); do
     python3 scripts/review_queue.py "${SINCE[@]}" --batch "${REVIEW_BATCH:-6}" --out "$REVIEW_LIST" || break  # 3 = nothing to review
+    if [ -f "$PROMPTS/task-questions.md" ] && ! blind_check "$round"; then
+      echo "[entrypoint] blind check failed in round $round; unreviewed documents ship and REVIEW_ALL=1 reviews them later"
+      break
+    fi
     echo "[entrypoint] self check round $round of $ROUNDS: reviewer model=${REVIEW_MODEL:-plan default}"
     # The prompt comes first: --disallowedTools takes a list and would swallow it.
     if ! run_claude "review-$round" \

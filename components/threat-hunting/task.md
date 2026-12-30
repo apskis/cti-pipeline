@@ -72,6 +72,7 @@ Read the `cti-splunk-spl` skill first. Where it names a folder this run does not
 8. **Read the rows, not the count.** A short word matches harmless things. Open a sample of hits before you call them a lead.
 9. **Turn the search around before you say something did not happen.** A search that names what you expect finds only the names you thought of. To claim that no X did Y, start from Y with no filter on X: list everything that did Y, grouped and counted, and read every row. For a process that means every parent of the program in question, for a sign in every source, for a connection every program that made it. Work out what each unfamiliar row is before you set it aside, because software often acts through a helper with a different name. A control that shows the source has data is not enough: it does not show that your filter could match.
 10. **If the rows returned equal your cap, the list was cut.** Group it more tightly or raise the cap before you conclude anything from it.
+11. **Take an address from the act itself**: the same process or connection, at the same time. A machine can change address within a day, so an address seen on that host at another hour is not evidence.
 
 Packages lead with CrowdStrike queries, which you cannot run. Rewrite each one that matters as SPL against a source Step 2 found, and record that you did and why. If no source can answer it, that is a gap.
 
@@ -137,7 +138,7 @@ The report path is `<reports_dir>/<YYYY-MM-DD>-<FriendlyName>-<hunt ID>-Complete
 - `doc_title` starts with `DEMO DATA: `
 - `subtitle`, the first entry of `overall_finding.blocks` (label `Demonstration data`) and `closing_note` each carry the brief's `notice` word for word
 - `investigation_note` gives the dataset and its window
-- the file name has `DEMO-` straight after the date
+- the file name has `-DEMO` straight after the hunt ID, for example `2026-12-24-ClickFixInstaller-TH26-41-DEMO-Complete.docx`
 
 Then open the finished file with python-docx and confirm the notice is in it. A demo report without it must not be left in `reports_dir`: fix the spec and build again.
 
@@ -148,6 +149,8 @@ Only after the report is built and saved:
 - Add one line to `$OUTPUT_DIR/state/dedup-log.md`: `<date> | hunt <ID> | dataset <live or botsv3> | <overall verdict> | <report file name>`. Keep every existing line.
 - **Live data only.** Add each new telemetry gap to `$OUTPUT_DIR/registers/telemetry-gap-register.md` as one row: what is missing, which hypothesis it blocked and how often it has been hit. Raise the count on a row that is already there.
 - **Live data only.** If a lead deserves its own hunt, came from evidence in this run, can be tested with the sources you have and is not already covered, write a package for it with the `cti-threat-hunt-package` skill into `pivot_packages_dir`. Its ID is the parent number plus a letter (`TH26-41A`). A later run hunts it. Never start it in this run.
+
+A separate session then checks the report against Splunk and sends back what does not hold up. Do not review your own report here.
 
 If any step failed, do not record the hunt as done. Say what failed and what files are left.
 

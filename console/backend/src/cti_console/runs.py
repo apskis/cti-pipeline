@@ -43,7 +43,8 @@ class Session:
     def is_self_check(self) -> bool:
         """A reviewer or fixer session of the self check loop ("review", "review-2", "fix-1")."""
         name, _, round_no = self.label.partition("-")
-        return name in ("review", "fix") and (round_no == "" or round_no.isdigit())
+        roles = ("review", "fix", "question", "answer")  # the last two are the blind check
+        return name in roles and (round_no == "" or round_no.isdigit())
 
     @property
     def is_follow_on(self) -> bool:

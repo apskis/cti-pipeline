@@ -1,7 +1,7 @@
 import type { Deliverable, Guardrail, GuardrailCounts, GuardrailStatus, StageStatus } from "../api/types";
 
 // The kinds the self check loop reads. A CVE brief is a table rendered by code from the register.
-export const CHECKED_KINDS = new Set(["bulletin", "hunt", "awareness"]);
+export const CHECKED_KINDS = new Set(["bulletin", "hunt", "hunt_report", "awareness"]);
 
 /** The guardrail gates in the order the panel lists them, with the words a reader sees. */
 export const GATES: { key: string; label: string }[] = [

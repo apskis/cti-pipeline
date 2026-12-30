@@ -31,7 +31,7 @@ AWR = re.compile(r"\b(AWR-\d{4}-\d{2}-\d{2})\b")
 
 # A file whose name carries the ID is not enough: a builder fed a spec with the wrong
 # keys emits a hollow document with placeholder text, and that must be rebuilt.
-MIN_PARAS = {"bulletin": 15, "hunt": 30, "awareness": 8}
+MIN_PARAS = {"bulletin": 15, "hunt": 30, "hunt_report": 30, "awareness": 8}
 PLACEHOLDERS = ("TH-26-XX", "TH-26-NN", "CTIYY-NN")
 BULLET_CHARS = "▪•-– \t "# Sections April removed from the package format on 2026-08-24. Their presence means a
 # reverted builder or a spec still carrying the old keys, so the document is rebuilt.
@@ -69,6 +69,8 @@ def shell_reason(path: Path, ident: str, kind: str) -> str | None:
         text += "\n".join(p.text for sec in d.sections for part in (sec.header, sec.footer) for p in part.paragraphs)
     except Exception as exc:  # unreadable file counts as missing
         return f"unreadable ({exc.__class__.__name__})"
+    if kind == "hunt_report":  # the file name ending is not part of the ID in the text
+        ident = re.sub(r"(?:-DEMO)?(?:-\d+)?-Complete$", "", ident)
     if ident not in text:
         return f"ID {ident} not in document text"
     if len(paras) < MIN_PARAS.get(kind, 8):

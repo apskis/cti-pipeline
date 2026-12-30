@@ -18,6 +18,8 @@ describe("agent names", () => {
     expect(sessionName("bulletin-scan", "review")).toBe("Reviewer");
     expect(sessionName("bulletin-scan", "review-2")).toBe("Reviewer, round 2");
     expect(sessionName("bulletin-scan", "fix-1")).toBe("Fixer, round 1");
+    expect(sessionName("threat-hunting", "question-1")).toBe("Reviewer, blind questions 1");
+    expect(sessionName("threat-hunting", "answer-2")).toBe("Reviewer, blind answers 2");
   });
 
   it("lists the agents in a run once each, in order", () => {
@@ -35,6 +37,7 @@ describe("agent names", () => {
     expect(stageAgent("deliver")).toBe("Coordinator");
     expect(kindAgents("weekly")).toBe("Written by the Reporter");
     expect(kindAgents("hunt")).toBe("Picked by the Analyst, written by the Writer");
+    expect(kindAgents("hunt_report")).toBe("Hunted and written by the Hunter");
   });
 
   it("uses the same names as the How it's built tab", () => {

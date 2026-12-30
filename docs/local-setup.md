@@ -162,6 +162,39 @@ What the settings do:
   run says so and stops.
 - `HUNT_ID` picks one package. Without it the newest package with no report is next.
 - `HUNT_LIMIT` is the most hunts in one run, 1 by default and 12 at most.
+- `SELF_CHECK_ROUNDS` is the most review rounds, 3 by default.
+
+After the hunt the report is checked, in up to three rounds:
+
+1. **Blind check.** One session turns the report into questions with the answers left out. A
+   second session answers them from Splunk without being shown the report. Code compares the
+   two, and also lists any address, clock time or host in the report that no question covered.
+   The first round covers the whole report. Later rounds cover only the sentences a fix changed.
+2. **Review.** The Reviewer reads the report and checks whether the searches support its
+   conclusions, and whether a lead was left open.
+3. **Fix.** A fix session settles every difference in Splunk and rebuilds the report. In the
+   next round the Reviewer confirms the differences, and the blind check covers the changes.
+
+`out/threat-hunting/state/guardrails/` says whether the report was cleared or needs a person,
+and `out/threat-hunting/state/blind/` holds every question and answer. Read the first before
+you use a report: a report file exists as soon as the hunt ends, cleared or not. Cleared means
+the checks found nothing more to fix, not that every line is right, so check the facts you plan
+to act on. `REVIEW=0` turns the checks off.
+
+Expect the checks to cost more than the hunt. In the latest trial, on 30 December 2026, one
+finished report took about 115 minutes and $33 at API prices, against $7 for the hunt. The
+report was cleared in round 2 with all three of its known errors fixed. One new appendix line
+was too broad: it called every curl entry in a shell history a Splunk Stream install, when only
+three of the ten are. The question session had set that line aside as already asked. Earlier
+trials cleared reports that still had a wrong fact in them. So treat a cleared report as checked,
+not as proven. The fix notes are in `out/threat-hunting/state/_work/fixes/`.
+
+To check a report you already have, without hunting again:
+
+```powershell
+$env:SKIP_SCAN = "1"; $env:REVIEW_ALL = "1"; .\scripts\run-local.ps1 threat-hunting
+Remove-Item Env:SKIP_SCAN, Env:REVIEW_ALL
+```
 
 Packages come from `out/bulletin-scan/hunts/packages`, mounted read only. The packages
 describe 2026 threats and the demo data is from 2018, so expect many INCONCLUSIVE verdicts.

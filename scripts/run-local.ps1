@@ -48,7 +48,7 @@ if ($Component -eq "threat-hunting" -and (Test-Path $HuntPackages)) {
 # One-off overrides from the shell win over .env, e.g. $env:SKIP_SCAN=1 to build only.
 $Extra = @()
 foreach ($Name in "SKIP_SCAN", "BUILD_PASSES", "REVIEW", "REVIEW_ALL", "REVIEW_MODEL",
-    "HUNT_DATASET", "HUNT_ID", "HUNT_LIMIT") {
+    "SELF_CHECK_ROUNDS", "HUNT_DATASET", "HUNT_ID", "HUNT_LIMIT") {
   $Value = [Environment]::GetEnvironmentVariable($Name)
   if ($Value) { $Extra += @("-e", "$Name=$Value") }
 }

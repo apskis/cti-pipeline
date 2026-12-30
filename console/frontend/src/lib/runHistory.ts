@@ -19,7 +19,7 @@ function seriesOf(run: Run, session: Session): Series {
   if (run.component === "reporting") return "report";
   if (run.component !== "bulletin-scan") return "other";
   if (session.label.startsWith("build")) return "build";
-  return /^(review|fix)(-\d+)?$/.test(session.label) ? "review" : "scan";
+  return /^(review|fix|question|answer)(-\d+)?$/.test(session.label) ? "review" : "scan";
 }
 
 /** Model cost per day, split by what the money was spent on. Oldest day first. */

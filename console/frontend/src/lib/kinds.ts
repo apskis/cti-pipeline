@@ -3,6 +3,7 @@
 export const KIND_LABELS: Record<string, string> = {
   bulletin: "Bulletins",
   hunt: "Hunt packages",
+  hunt_report: "Hunt reports",
   awareness: "Awareness posts",
   cve_brief: "CVE briefs",
   weekly: "Weekly reports",
