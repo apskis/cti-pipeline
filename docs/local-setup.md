@@ -181,12 +181,12 @@ you use a report: a report file exists as soon as the hunt ends, cleared or not.
 the checks found nothing more to fix, not that every line is right, so check the facts you plan
 to act on. `REVIEW=0` turns the checks off.
 
-Expect the checks to cost more than the hunt. In the latest trial, on 28 December 2026, one
-finished report took about 152 minutes and $46 at API prices, against $7 for the hunt. The
-report was cleared in round 3, but it was still wrong: two of its three known errors were fixed,
-and the attack still had the wrong source address. The question session had set that sentence
-aside as already covered, when no question asked about the address. An earlier trial that day
-fixed all three, but a fix added a new false statement. So treat a cleared report as checked,
+Expect the checks to cost more than the hunt. In the latest trial, on 30 December 2026, one
+finished report took about 115 minutes and $33 at API prices, against $7 for the hunt. The
+report was cleared in round 2 with all three of its known errors fixed. One new appendix line
+was too broad: it called every curl entry in a shell history a Splunk Stream install, when only
+three of the ten are. The question session had set that line aside as already asked. Earlier
+trials cleared reports that still had a wrong fact in them. So treat a cleared report as checked,
 not as proven. The fix notes are in `out/threat-hunting/state/_work/fixes/`.
 
 To check a report you already have, without hunting again:
